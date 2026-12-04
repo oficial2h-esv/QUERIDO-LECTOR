@@ -24,6 +24,32 @@ public class ReadingRepository {
         this.ownerId = ownerId;
     }
 
+    /**
+     * Tras reescanear una pagina de PDF (capitulo = pagina), traslada progreso, marcadores y notas a su
+     * posicion equivalente en el texto nuevo. No borra nada.
+     */
+    public void remapChapter(String bookId, int chapter, String oldText, String newText) {
+        SQLiteDatabase db = helper.getWritableDatabase();
+        for (String table : new String[]{"reading_progress", "bookmarks", "notes"}) {
+            Cursor c = db.rawQuery("SELECT rowid, char_offset FROM " + table
+                    + " WHERE book_id=? AND owner_id=? AND chapter=?",
+                    new String[]{bookId, ownerId, String.valueOf(chapter)});
+            List<long[]> updates = new ArrayList<long[]>();
+            try {
+                while (c.moveToNext()) {
+                    updates.add(new long[]{c.getLong(0), c.getInt(1)});
+                }
+            } finally {
+                c.close();
+            }
+            for (long[] u : updates) {
+                int mapped = com.smartreader.app.scanner.OffsetMapper.map(oldText, newText, (int) u[1]);
+                db.execSQL("UPDATE " + table + " SET char_offset=? WHERE rowid=?",
+                        new Object[]{mapped, u[0]});
+            }
+        }
+    }
+
     // ---- progreso e historial ----
 
     public void saveProgress(String bookId, int chapter, int charOffset, int percent) {

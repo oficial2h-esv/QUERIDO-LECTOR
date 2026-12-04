@@ -199,4 +199,16 @@
     <string name="speech_install">Install voice</string>
     <string name="speech_failed">Could not start reading aloud.</string>
     <string name="speech_empty">This chapter has no text to read.</string>
+    <string name="voice_title">Reading voice</string>
+    <string name="voice_gender">Voice gender</string>
+    <string name="voice_gender_any">All</string>
+    <string name="voice_gender_female">Female</string>
+    <string name="voice_gender_male">Male</string>
+    <string name="voice_pitch">Voice pitch</string>
+    <string name="voice_pause">Literary pause intensity</string>
+    <string name="voice_test">Test voice</string>
+    <string name="speech_rate_label">Voice speed</string>
+    <string name="prep_rescan">Rescan (literary structure)</string>
+    <string name="prep_rescan_confirm">The text will be read again keeping paragraphs, indents, dialogue, verses and styles. Your progress, bookmarks and notes are kept and the PDF is not modified.</string>
+    <string name="prep_working_rescan">Rescanning… page %1$d of %2$d</string>
 </resources>

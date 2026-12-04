@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 /** Base SQLite local. Cada cambio de esquema exige subir VERSION y migrar en onUpgrade. */
 public final class DbHelper extends SQLiteOpenHelper {
     public static final String DB_NAME = "smartreader.db";
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
 
     private static DbHelper instance;
 
@@ -65,13 +65,15 @@ public final class DbHelper extends SQLiteOpenHelper {
         createPageTextTable(db);
     }
 
-    /** Texto por pagina de PDF (extraido o por OCR). source: TEXT, OCR o NONE (pagina sin texto). */
+    /** Texto por pagina de PDF (extraido o por OCR). source: TEXT, OCR o NONE (pagina sin texto). layout=1: estructura literaria (v1.0.2). */
     private static void createPageTextTable(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE page_text ("
                 + "book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,"
                 + "page INTEGER NOT NULL,"
                 + "text TEXT NOT NULL,"
                 + "source TEXT NOT NULL,"
+                + "spans TEXT NOT NULL DEFAULT '',"
+                + "layout INTEGER NOT NULL DEFAULT 0,"
                 + "PRIMARY KEY (book_id, page))");
     }
 
@@ -115,6 +117,10 @@ public final class DbHelper extends SQLiteOpenHelper {
         }
         if (oldVersion < 3) {
             createPageTextTable(db);
+        } else if (oldVersion < 4) {
+            // v1.0.2: estilos y bandera de estructura literaria; el texto anterior se conserva intacto.
+            db.execSQL("ALTER TABLE page_text ADD COLUMN spans TEXT NOT NULL DEFAULT ''");
+            db.execSQL("ALTER TABLE page_text ADD COLUMN layout INTEGER NOT NULL DEFAULT 0");
         }
     }
 }

@@ -113,3 +113,4 @@
 - Fase 3 (PDF con PDFium añadido): APK ~60 MB (PDFium + Tesseract + idiomas OCR).
 - Fase 3 codificada: compila con la cadena alternativa y 14 pruebas unitarias pasan. Sin probar en dispositivo.
 - Fase 1 hecha. Fase 2 hecha (compila con la cadena alternativa; 8 pruebas unitarias OK). Sin commit ni push (no es repositorio git).
+- **v1.0.2** — Narración con Focus dinámico (oración activa, palabras iluminadas, auto-desplazamiento, tocar para elegir inicio; sincronía aproximada en API 17), selector de motor/idioma/género/voz con velocidad, tono y prueba, preservación literaria en extracción PDF/OCR (párrafos, sangrías, versos, diálogos, estilos), pausas literarias con control de intensidad y botón «Volver a escanear» que conserva progreso, marcadores y notas (BD v4). Sin probar en dispositivo.

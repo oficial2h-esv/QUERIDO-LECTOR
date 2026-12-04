@@ -150,6 +150,32 @@ public final class AppSettings {
     }
 
     /** Idioma de la voz (es, en, pt) o cadena vacia para usar el del libro. */
+    public int getSpeechPitch() {
+        return clamp(prefs.getInt("speech_pitch", 100), 50, 200);
+    }
+
+    public void setSpeechPitch(int v) {
+        prefs.edit().putInt("speech_pitch", clamp(v, 50, 200)).apply();
+    }
+
+    /** Intensidad de las pausas literarias (0-200, 100 = normal). */
+    public int getSpeechPause() {
+        return clamp(prefs.getInt("speech_pause", 100), 0, 200);
+    }
+
+    public void setSpeechPause(int v) {
+        prefs.edit().putInt("speech_pause", clamp(v, 0, 200)).apply();
+    }
+
+    /** Filtro de genero de voz: "" (todas), "female" o "male". */
+    public String getSpeechGender() {
+        return prefs.getString("speech_gender", "");
+    }
+
+    public void setSpeechGender(String v) {
+        prefs.edit().putString("speech_gender", v).apply();
+    }
+
     public String getSpeechLanguage() {
         return prefs.getString("speech_language", "");
     }

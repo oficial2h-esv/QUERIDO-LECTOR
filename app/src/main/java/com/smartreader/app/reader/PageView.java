@@ -9,6 +9,9 @@ import android.text.SpannableString;
 import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.style.BackgroundColorSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import android.text.style.ReplacementSpan;
 import android.graphics.Paint;
 import android.util.AttributeSet;
@@ -43,6 +46,17 @@ public class PageView extends View {
     private boolean boldText;
     private int wordSpacingPercent;
     private static final int MAX_SPACED_CHARS = 400000;
+
+    // ---- narracion: oracion activa, palabras ya leidas y palabra actual ----
+    private boolean narrating;
+    private int narrDim = 0x66000000;
+    private int narrMid = 0xAA000000;
+    private int narrWordBg = 0x55FFE082;
+    private int narrSentStart = -1;
+    private int narrSentEnd = -1;
+    private int narrWordStart = -1;
+    private int narrWordEnd = -1;
+    private Object[] narrationSpans = new Object[0];
 
     /** Espacio ensanchado: mantiene los desplazamientos de caracteres (no cambia el texto). */
     private static final class WideSpace extends ReplacementSpan {
@@ -201,10 +215,86 @@ public class PageView extends View {
     }
 
     public void setChapterText(String chapterText) {
+        setChapterText(chapterText, "");
+    }
+
+    /** Texto del capitulo con sus estilos (negrita, cursiva, titulos) conservados de la extraccion. */
+    public void setChapterText(String chapterText, String styles) {
         text = new SpannableString(chapterText);
+        for (int[] sp : StyleSpans.parse(styles, chapterText.length())) {
+            if ((sp[2] & StyleSpans.TITLE) != 0) {
+                text.setSpan(new StyleSpan(Typeface.BOLD), sp[0], sp[1], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                text.setSpan(new RelativeSizeSpan(1.2f), sp[0], sp[1], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                continue;
+            }
+            int style = (sp[2] & StyleSpans.BOLD) != 0 ? ((sp[2] & StyleSpans.ITALIC) != 0 ? Typeface.BOLD_ITALIC
+                    : Typeface.BOLD) : Typeface.ITALIC;
+            text.setSpan(new StyleSpan(style), sp[0], sp[1], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         highlightSpan = null;
         focusOffset = -1;
+        narrating = false;
         layoutDirty = true;
+    }
+
+    /** Colores de la narracion: resto del texto atenuado, resto de la oracion, y fondo de la palabra actual. */
+    public void setNarrationStyle(int dim, int mid, int wordBackground) {
+        narrDim = dim;
+        narrMid = mid;
+        narrWordBg = wordBackground;
+        applyNarration();
+    }
+
+    /**
+     * Ilumina la oracion activa y, dentro de ella, las palabras ya dichas y la palabra actual.
+     * sentenceStart &lt; 0 apaga el efecto. wordStart &lt; 0 = aun no se dijo ninguna palabra.
+     */
+    public void setNarration(int sentenceStart, int sentenceEnd, int wordStart, int wordEnd) {
+        narrSentStart = sentenceStart;
+        narrSentEnd = sentenceEnd;
+        narrWordStart = wordStart;
+        narrWordEnd = wordEnd;
+        applyNarration();
+    }
+
+    public boolean isNarrating() {
+        return narrating;
+    }
+
+    private void applyNarration() {
+        for (Object o : narrationSpans) {
+            text.removeSpan(o);
+        }
+        narrationSpans = new Object[0];
+        int len = text.length();
+        narrating = narrSentStart >= 0 && narrSentEnd > narrSentStart && narrSentEnd <= len;
+        if (narrating) {
+            focusOffset = -1;
+            ForegroundColorSpan unread = new ForegroundColorSpan(narrMid);
+            ForegroundColorSpan read = new ForegroundColorSpan(textColor);
+            BackgroundColorSpan word = new BackgroundColorSpan(narrWordBg);
+            text.setSpan(unread, narrSentStart, narrSentEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (narrWordEnd > narrSentStart && narrWordEnd <= narrSentEnd) {
+                text.setSpan(read, narrSentStart, narrWordEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if (narrWordStart >= narrSentStart && narrWordEnd > narrWordStart && narrWordEnd <= narrSentEnd) {
+                text.setSpan(word, narrWordStart, narrWordEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            narrationSpans = new Object[]{unread, read, word};
+        }
+        invalidate();
+    }
+
+    /** Desplazamiento del caracter bajo un toque en la pagina visible; -1 si no hay texto ahi. */
+    public int offsetAt(float x, float y) {
+        if (layout == null || getPageCount() == 0) {
+            return -1;
+        }
+        int top = layout.getLineTop(pageFirstLine[page]);
+        int line = layout.getLineForVertical((int) (y - getPaddingTop() + top));
+        line = Math.max(pageFirstLine[page], Math.min(line, pageLastLine[page]));
+        int off = layout.getOffsetForHorizontal(line, x - getPaddingLeft());
+        return Math.max(0, Math.min(off, text.length() - 1));
     }
 
     /** Vuelve a maquetar y paginar si hace falta. @return false si la vista aun no tiene tamano. */
@@ -221,7 +311,7 @@ public class PageView extends View {
             if (wordSpacingPercent > 0 && text.length() <= MAX_SPACED_CHARS) {
                 float extra = wordSpacingPercent / 100f;
                 for (int i = 0; i < text.length(); i++) {
-                    if (text.charAt(i) == ' ') {
+                    if (text.charAt(i) == ' ' && i > 0 && text.charAt(i - 1) != ' ' && text.charAt(i - 1) != '\n') {
                         text.setSpan(new WideSpace(extra), i, i + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                     }
                 }
@@ -335,6 +425,14 @@ public class PageView extends View {
         int bottom = layout.getLineBottom(pageLastLine[page]);
         canvas.save();
         canvas.translate(getPaddingLeft(), getPaddingTop() - top);
+        if (narrating) {
+            paint.setColor(narrDim);
+            canvas.clipRect(0, top, layoutWidth, bottom);
+            layout.draw(canvas);
+            paint.setColor(textColor);
+            canvas.restore();
+            return;
+        }
         if (focusEnabled && focusOffset >= 0) {
             int fl = layout.getLineForOffset(Math.min(focusOffset, text.length()));
             if (fl >= pageFirstLine[page] && fl <= pageLastLine[page]) {

@@ -28,6 +28,56 @@ public class PageTextRepository {
         helper.getWritableDatabase().insertWithOnConflict("page_text", null, v, SQLiteDatabase.CONFLICT_REPLACE);
     }
 
+    /** Guarda texto con estructura literaria y estilos (v1.0.2). */
+    public void saveLayout(String bookId, int page, String text, String spans, String source) {
+        ContentValues v = new ContentValues();
+        v.put("book_id", bookId);
+        v.put("page", page);
+        v.put("text", text);
+        v.put("source", source);
+        v.put("spans", spans == null ? "" : spans);
+        v.put("layout", 1);
+        helper.getWritableDatabase().insertWithOnConflict("page_text", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    /** Paginas con estructura literaria. */
+    public int countStructured(String bookId) {
+        return count("SELECT COUNT(*) FROM page_text WHERE book_id=? AND layout=1 AND length(trim(text))>0", bookId);
+    }
+
+    /** Texto y origen {texto, fuente} de una pagina; null si no fue procesada. */
+    public String[] load(String bookId, int page) {
+        Cursor c = helper.getReadableDatabase().rawQuery(
+                "SELECT text, source FROM page_text WHERE book_id=? AND page=?",
+                new String[]{bookId, String.valueOf(page)});
+        try {
+            return c.moveToFirst() ? new String[]{c.getString(0), c.getString(1)} : null;
+        } finally {
+            c.close();
+        }
+    }
+
+    /** Estilos de todas las paginas en orden (cadena vacia si no hay). */
+    public String[] loadAllSpans(String bookId, int pageCount) {
+        String[] out = new String[pageCount];
+        for (int i = 0; i < pageCount; i++) {
+            out[i] = "";
+        }
+        Cursor c = helper.getReadableDatabase().rawQuery(
+                "SELECT page, spans FROM page_text WHERE book_id=?", new String[]{bookId});
+        try {
+            while (c.moveToNext()) {
+                int p = c.getInt(0);
+                if (p >= 0 && p < pageCount) {
+                    out[p] = c.getString(1);
+                }
+            }
+        } finally {
+            c.close();
+        }
+        return out;
+    }
+
     /** Paginas ya procesadas (con o sin texto). */
     public int countProcessed(String bookId) {
         return count("SELECT COUNT(*) FROM page_text WHERE book_id=?", bookId);

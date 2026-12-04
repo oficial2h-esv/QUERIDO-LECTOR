@@ -63,9 +63,10 @@ public final class ContentLoader {
             throw new NoTextException();
         }
         String[] pages = texts.loadAll(book.id, book.pageCount);
+        String[] styles = texts.loadAllSpans(book.id, book.pageCount);
         List<Chapter> out = new ArrayList<Chapter>(pages.length);
         for (int i = 0; i < pages.length; i++) {
-            out.add(new Chapter(labels.part(i + 1), pages[i]));
+            out.add(new Chapter(labels.part(i + 1), pages[i], styles[i]));
         }
         return out;
     }

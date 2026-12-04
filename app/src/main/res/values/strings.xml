@@ -206,4 +206,19 @@
     <string name="speech_install">Instalar voz</string>
     <string name="speech_failed">No se pudo iniciar la lectura en voz alta.</string>
     <string name="speech_empty">Este capítulo no tiene texto para leer.</string>
+    <string name="voice_title">Voz de lectura</string>
+    <string name="voice_gender">Género de la voz</string>
+    <string name="voice_gender_any">Todas</string>
+    <string name="voice_gender_female">Femenina</string>
+    <string name="voice_gender_male">Masculina</string>
+    <string name="voice_pitch">Tono de la voz</string>
+    <string name="voice_pause">Intensidad de pausas literarias</string>
+    <string name="voice_test">Probar voz</string>
+    <string name="speech_rate_label">Velocidad de la voz</string>
+    <string name="voice_sample_es" translatable="false">Hola, soy tu voz de lectura. Así sonará el libro.</string>
+    <string name="voice_sample_en" translatable="false">Hello, this is your reading voice. This is how the book will sound.</string>
+    <string name="voice_sample_pt" translatable="false">Olá, esta é a sua voz de leitura. Assim soará o livro.</string>
+    <string name="prep_rescan">Volver a escanear (estructura literaria)</string>
+    <string name="prep_rescan_confirm">Se volverá a leer el texto conservando párrafos, sangrías, diálogos, versos y estilos. Tu progreso, marcadores y notas se conservan y el PDF no se modifica.</string>
+    <string name="prep_working_rescan">Reescaneando… página %1$d de %2$d</string>
 </resources>

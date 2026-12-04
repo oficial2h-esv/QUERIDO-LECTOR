@@ -65,6 +65,13 @@
                 android:textSize="18sp" />
 
             <Button
+                android:id="@+id/prep_rescan"
+                android:layout_width="match_parent"
+                android:layout_height="60dp"
+                android:text="@string/prep_rescan"
+                android:textSize="18sp" />
+
+            <Button
                 android:id="@+id/prep_langs"
                 android:layout_width="match_parent"
                 android:layout_height="60dp"

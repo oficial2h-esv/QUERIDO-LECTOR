@@ -2,7 +2,10 @@ package com.smartreader.app.ui;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.RadioGroup;
+
+import com.smartreader.app.speech.SpeechController;
 
 import com.smartreader.app.R;
 import com.smartreader.app.settings.AppLanguage;
@@ -34,6 +37,13 @@ public class SettingsActivity extends BaseActivity {
             default: langs.check(R.id.lang_system); break;
         }
 
+        findViewById(R.id.settings_voice).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openVoiceSettings(settings);
+            }
+        });
+
         themes.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(RadioGroup group, int id) {
@@ -57,6 +67,62 @@ public class SettingsActivity extends BaseActivity {
                 }
             }
         });
+    }
+
+    private SpeechController voiceTts;
+    private boolean voiceOpening;
+
+    private void openVoiceSettings(final AppSettings settings) {
+        if (voiceOpening) {
+            return;
+        }
+        voiceOpening = true;
+        if (voiceTts != null) {
+            voiceTts.shutdown();
+        }
+        voiceTts = new SpeechController(this, new SpeechController.Listener() {
+            @Override
+            public void onReady(boolean ok) {
+                voiceOpening = false;
+                if (isFinishing()) {
+                    return;
+                }
+                if (!ok) {
+                    android.widget.Toast.makeText(SettingsActivity.this, R.string.speech_no_engine,
+                            android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                String l = settings.getSpeechLanguage();
+                voiceTts.setLanguage(l.length() == 0 ? java.util.Locale.getDefault().getLanguage() : l);
+                VoiceSettingsDialog.show(SettingsActivity.this, voiceTts, settings,
+                        java.util.Locale.getDefault().getLanguage(), null);
+            }
+
+            @Override
+            public void onSentence(int start, int end) {
+            }
+
+            @Override
+            public void onWord(int start, int end) {
+            }
+
+            @Override
+            public void onFinished() {
+            }
+
+            @Override
+            public void onStateChanged(boolean speaking) {
+            }
+        });
+        voiceTts.init(settings.getSpeechEngine());
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (voiceTts != null) {
+            voiceTts.shutdown();
+        }
+        super.onDestroy();
     }
 
     /** Reabre Inicio y Ajustes para aplicar tema/idioma. */

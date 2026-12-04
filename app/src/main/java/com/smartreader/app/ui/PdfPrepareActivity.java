@@ -18,6 +18,8 @@ import com.smartreader.app.reader.ContentLoader;
 import com.smartreader.app.reader.PdfBook;
 import com.smartreader.app.repositories.BookRepository;
 import com.smartreader.app.repositories.PageTextRepository;
+import com.smartreader.app.repositories.ReadingRepository;
+import com.smartreader.app.scanner.LiteraryLayout;
 import com.smartreader.app.scanner.OcrEngine;
 import com.smartreader.app.scanner.OcrLanguages;
 import com.smartreader.app.scanner.PdfTextExtractor;
@@ -44,6 +46,7 @@ public class PdfPrepareActivity extends BaseActivity {
     private Button ocr;
     private Button langs;
     private Button read;
+    private Button rescan;
     private Button cancel;
     private volatile boolean cancelled;
     private boolean busy;
@@ -69,6 +72,19 @@ public class PdfPrepareActivity extends BaseActivity {
         ocr = (Button) findViewById(R.id.prep_ocr);
         langs = (Button) findViewById(R.id.prep_langs);
         read = (Button) findViewById(R.id.prep_read);
+        rescan = (Button) findViewById(R.id.prep_rescan);
+        rescan.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new AlertDialog.Builder(PdfPrepareActivity.this).setMessage(R.string.prep_rescan_confirm)
+                        .setPositiveButton(R.string.prep_start, new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int w) {
+                                new RescanTask().execute();
+                            }
+                        }).setNegativeButton(R.string.cancel, null).show();
+            }
+        });
         cancel = (Button) findViewById(R.id.prep_cancel);
 
         extract.setOnClickListener(new View.OnClickListener() {
@@ -156,6 +172,7 @@ public class PdfPrepareActivity extends BaseActivity {
         ocr.setEnabled(!busy && total > 0 && processed >= total && needOcr > 0);
         langs.setEnabled(!busy);
         read.setEnabled(!busy && withText > 0);
+        rescan.setEnabled(!busy && processed > 0);
         cancel.setVisibility(busy ? View.VISIBLE : View.GONE);
     }
 
@@ -201,14 +218,14 @@ public class PdfPrepareActivity extends BaseActivity {
                 int n = ex.pageCount();
                 for (int i = 0; i < n && !cancelled; i++) {
                     if (!texts.isProcessed(book.id, i)) {
-                        String t;
+                        LiteraryLayout.Result r;
                         try {
-                            t = ex.extract(i);
+                            r = ex.extractLayout(i);
                         } catch (Exception e) {
-                            t = "";
+                            r = new LiteraryLayout.Result("", "");
                         }
-                        texts.save(book.id, i, t, t.length() > 0 ? PageTextRepository.SOURCE_TEXT
-                                : PageTextRepository.SOURCE_NONE);
+                        texts.saveLayout(book.id, i, r.text, r.spans, r.text.length() > 0
+                                ? PageTextRepository.SOURCE_TEXT : PageTextRepository.SOURCE_NONE);
                     }
                     publishProgress(i + 1, n);
                 }
@@ -228,6 +245,90 @@ public class PdfPrepareActivity extends BaseActivity {
                 progress.setMax(v[1]);
                 progress.setProgress(v[0]);
                 status.setText(getString(R.string.prep_working_extract, v[0], v[1]));
+            }
+        }
+
+        @Override
+        protected void onPostExecute(String error) {
+            finishJob(error);
+        }
+    }
+
+    // ---- reescaneo con estructura literaria (conserva progreso, marcadores y notas) ----
+
+    private final class RescanTask extends AsyncTask<Void, Integer, String> {
+        @Override
+        protected void onPreExecute() {
+            setBusy(true);
+        }
+
+        @Override
+        protected String doInBackground(Void... p) {
+            PdfTextExtractor ex = null;
+            PdfBook pdf = null;
+            OcrEngine engine = null;
+            try {
+                ex = PdfTextExtractor.open(PdfPrepareActivity.this, new File(book.filePath));
+                List<String> installed = OcrLanguages.available(PdfPrepareActivity.this);
+                if (!installed.isEmpty()) {
+                    OcrEngine e = new OcrEngine();
+                    if (e.init(PdfPrepareActivity.this, installed.get(0))) {
+                        engine = e;
+                        pdf = PdfBook.open(PdfPrepareActivity.this, new File(book.filePath));
+                    }
+                }
+                ReadingRepository reading = new ReadingRepository(PdfPrepareActivity.this, LocalUser.ID);
+                int n = ex.pageCount();
+                for (int i = 0; i < n && !cancelled; i++) {
+                    String[] old = texts.load(book.id, i);
+                    if (old != null) {
+                        LiteraryLayout.Result r = null;
+                        boolean wasOcr = PageTextRepository.SOURCE_OCR.equals(old[1]);
+                        if (!wasOcr) {
+                            try {
+                                r = ex.extractLayout(i);
+                            } catch (Exception e) {
+                                r = null;
+                            }
+                        }
+                        String source = PageTextRepository.SOURCE_TEXT;
+                        if ((wasOcr || r == null || r.text.length() == 0) && engine != null && pdf != null) {
+                            Bitmap bmp = pdf.render(i, 1700, 2400, 1f);
+                            if (bmp != null) {
+                                r = engine.recognizeLayout(bmp);
+                                bmp.recycle();
+                                source = PageTextRepository.SOURCE_OCR;
+                            }
+                        }
+                        if (r != null && r.text.length() > 0) {
+                            texts.saveLayout(book.id, i, r.text, r.spans, source);
+                            reading.remapChapter(book.id, i, old[0], r.text);
+                        }
+                    }
+                    publishProgress(i + 1, n);
+                }
+                return null;
+            } catch (Throwable e) {
+                return String.valueOf(e.getMessage());
+            } finally {
+                if (engine != null) {
+                    engine.close();
+                }
+                if (pdf != null) {
+                    pdf.close();
+                }
+                if (ex != null) {
+                    ex.close();
+                }
+            }
+        }
+
+        @Override
+        protected void onProgressUpdate(Integer... v) {
+            if (!destroyed) {
+                progress.setMax(v[1]);
+                progress.setProgress(v[0]);
+                status.setText(getString(R.string.prep_working_rescan, v[0], v[1]));
             }
         }
 
@@ -318,12 +419,12 @@ public class PdfPrepareActivity extends BaseActivity {
                         break;
                     }
                     Bitmap bmp = pdf.render(page, 1700, 2400, 1f);
-                    String t = "";
+                    LiteraryLayout.Result r = new LiteraryLayout.Result("", "");
                     if (bmp != null) {
-                        t = engine.recognize(bmp);
+                        r = engine.recognizeLayout(bmp);
                         bmp.recycle();
                     }
-                    texts.save(book.id, page, t, PageTextRepository.SOURCE_OCR);
+                    texts.saveLayout(book.id, page, r.text, r.spans, PageTextRepository.SOURCE_OCR);
                     publishProgress(++done, pages.size());
                 }
                 return null;

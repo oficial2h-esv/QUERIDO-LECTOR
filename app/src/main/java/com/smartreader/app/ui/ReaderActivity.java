@@ -322,6 +322,20 @@ public class ReaderActivity extends BaseActivity {
                     previousPage();
                 } else if (x > 0.75f) {
                     nextPage();
+                } else if (speechOn && speech != null && speech.isReady()
+                        && pageView.offsetAt(e.getX(), e.getY()) >= 0) {
+                    // tocar un texto elige desde donde empezar o seguir la lectura
+                    currentOffset = pageView.offsetAt(e.getX(), e.getY());
+                    saveProgress();
+                    narrSentStart = -1;
+                    pageView.setNarration(-1, -1, -1, -1);
+                    boolean was = speech.isSpeaking();
+                    speech.setText(content.chapters.get(chapter).text, currentOffset);
+                    if (was) {
+                        speech.play();
+                    } else {
+                        pageView.setNarration(currentOffset, currentOffset + 1, -1, -1);
+                    }
                 } else if (focusOn) {
                     pageView.focusAtY(e.getY());
                     currentOffset = pageView.getFocusOffset();
@@ -442,7 +456,7 @@ public class ReaderActivity extends BaseActivity {
     private void showChapter(int c, int offset) {
         chapter = c;
         currentOffset = offset;
-        pageView.setChapterText(content.chapters.get(c).text);
+        pageView.setChapterText(content.chapters.get(c).text, content.chapters.get(c).spans);
         relayout();
     }
 
@@ -1013,6 +1027,9 @@ public class ReaderActivity extends BaseActivity {
         return l.length() == 0 ? bookLanguage() : l;
     }
 
+    private int narrSentStart = -1;
+    private int narrSentEnd = -1;
+
     private void setSpeech(boolean on) {
         if (on == speechOn || content == null) {
             return;
@@ -1024,6 +1041,8 @@ public class ReaderActivity extends BaseActivity {
                 speech.stop();
             }
             pageView.setKeepScreenOn(false);
+            narrSentStart = -1;
+            pageView.setNarration(-1, -1, -1, -1);
             clearHighlight();
             saveProgress();
             return;
@@ -1061,10 +1080,26 @@ public class ReaderActivity extends BaseActivity {
             if (p != pageView.getPage()) {
                 pageView.setPage(p);
             }
-            pageView.setHighlight(start, end);
+            narrSentStart = start;
+            narrSentEnd = end;
+            pageView.setHighlight(-1, -1);
+            pageView.setNarration(start, end, -1, -1);
             currentOffset = start;
             saveProgress();
             updateInfo();
+        }
+
+        @Override
+        public void onWord(int start, int end) {
+            if (destroyed || !speechOn || narrSentStart < 0) {
+                return;
+            }
+            int p = pageView.pageForOffset(start);
+            if (p != pageView.getPage()) {
+                pageView.setPage(p);
+            }
+            pageView.setNarration(narrSentStart, narrSentEnd, start, end);
+            currentOffset = start;
         }
 
         @Override
@@ -1095,8 +1130,7 @@ public class ReaderActivity extends BaseActivity {
             speechUnavailable(getString(R.string.speech_no_language, lang));
             return;
         }
-        speech.setRatePercent(settings.getSpeechRate());
-        speech.setVoice(settings.getSpeechVoice());
+        VoiceSettingsDialog.apply(speech, settings);
         String text = content.chapters.get(chapter).text;
         if (text.trim().length() == 0) {
             toast(R.string.speech_empty);
@@ -1136,125 +1170,16 @@ public class ReaderActivity extends BaseActivity {
         if (speech == null) {
             return;
         }
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
-        Context dc = b.getContext();
-        LinearLayout box = new LinearLayout(dc);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20), dp(12), dp(20), dp(4));
-
-        final TextView rateLabel = new TextView(dc);
-        SeekBar rate = new SeekBar(dc);
-        rate.setMax(210 / 5);
-        rate.setProgress((settings.getSpeechRate() - 40) / 5);
-        rateLabel.setText(getString(R.string.speech_rate, settings.getSpeechRate()));
-        rate.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        final boolean was = speech.isSpeaking();
+        speech.pause();
+        VoiceSettingsDialog.show(this, speech, settings, bookLanguage(), new Runnable() {
             @Override
-            public void onProgressChanged(SeekBar s, int progress, boolean fromUser) {
-                rateLabel.setText(getString(R.string.speech_rate, 40 + progress * 5));
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar s) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar s) {
-                int v = 40 + s.getProgress() * 5;
-                settings.setSpeechRate(v);
-                speech.setRatePercent(v);
+            public void run() {
+                if (!destroyed && speechOn && speech.isReady() && !speech.isSpeaking()) {
+                    startNarrationIfWas(was);
+                }
             }
         });
-
-        TextView langLabel = new TextView(dc);
-        langLabel.setText(R.string.speech_language);
-        RadioGroup langs = new RadioGroup(dc);
-        langs.setOrientation(RadioGroup.HORIZONTAL);
-        final String[] codes = {"", "es", "en", "pt"};
-        int[] names = {R.string.speech_lang_auto, R.string.lang_es, R.string.lang_en, R.string.lang_pt};
-        for (int i = 0; i < codes.length; i++) {
-            RadioButton rb = new RadioButton(dc);
-            rb.setId(i + 1);
-            rb.setText(names[i]);
-            langs.addView(rb);
-            if (codes[i].equals(settings.getSpeechLanguage())) {
-                rb.setChecked(true);
-            }
-        }
-        langs.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(RadioGroup g, int id) {
-                settings.setSpeechLanguage(codes[id - 1]);
-                settings.setSpeechVoice("");
-                boolean was = speech.isSpeaking();
-                speech.pause();
-                startNarrationIfWas(was);
-            }
-        });
-
-        box.addView(rateLabel);
-        box.addView(rate);
-        box.addView(langLabel);
-        box.addView(langs);
-
-        final List<TextToSpeech.EngineInfo> engines = speech.engines();
-        if (engines.size() > 1) {
-            TextView el = new TextView(dc);
-            el.setText(R.string.speech_engine);
-            box.addView(el);
-            RadioGroup eg = new RadioGroup(dc);
-            for (int i = 0; i < engines.size(); i++) {
-                RadioButton rb = new RadioButton(dc);
-                rb.setId(i + 1);
-                rb.setText(engines.get(i).label);
-                eg.addView(rb);
-                if (engines.get(i).name.equals(settings.getSpeechEngine())) {
-                    rb.setChecked(true);
-                }
-            }
-            eg.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
-                @Override
-                public void onCheckedChanged(RadioGroup g, int id) {
-                    settings.setSpeechEngine(engines.get(id - 1).name);
-                    settings.setSpeechVoice("");
-                    speech.init(settings.getSpeechEngine());
-                }
-            });
-            box.addView(eg);
-        }
-
-        final List<String> voices = speech.voiceNames();
-        if (!voices.isEmpty()) {
-            TextView vl = new TextView(dc);
-            vl.setText(R.string.speech_voice);
-            box.addView(vl);
-            RadioGroup vg = new RadioGroup(dc);
-            RadioButton def = new RadioButton(dc);
-            def.setId(1);
-            def.setText(R.string.speech_voice_default);
-            vg.addView(def);
-            def.setChecked(settings.getSpeechVoice().length() == 0);
-            for (int i = 0; i < voices.size(); i++) {
-                RadioButton rb = new RadioButton(dc);
-                rb.setId(i + 2);
-                rb.setText(voices.get(i));
-                vg.addView(rb);
-                if (voices.get(i).equals(settings.getSpeechVoice())) {
-                    rb.setChecked(true);
-                }
-            }
-            vg.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
-                @Override
-                public void onCheckedChanged(RadioGroup g, int id) {
-                    String v = id == 1 ? "" : voices.get(id - 2);
-                    settings.setSpeechVoice(v);
-                    speech.setVoice(v);
-                }
-            });
-            box.addView(vg);
-        }
-        android.widget.ScrollView scroll = new android.widget.ScrollView(dc);
-        scroll.addView(box);
-        b.setTitle(R.string.speech_title).setView(scroll).setPositiveButton(R.string.close, null).show();
     }
 
     private void startNarrationIfWas(boolean was) {
@@ -1263,6 +1188,7 @@ public class ReaderActivity extends BaseActivity {
             speechUnavailable(getString(R.string.speech_no_language, speechLanguage()));
             return;
         }
+        VoiceSettingsDialog.apply(speech, settings);
         speech.setText(content.chapters.get(chapter).text, currentOffset);
         if (was) {
             speech.play();
