@@ -961,7 +961,7 @@ public class ReaderActivity extends BaseActivity {
     private long lastSaveAt;
     private int fkOffset = -1;
     private long fkStart;
-    private long fkDuration = 1;
+    private long[] fkTimes = new long[0];
 
     /** Karaoke del modo Focus: la linea con foco se ilumina en dorado al ritmo de las palabras por minuto. */
     private final Runnable focusKaraoke = new Runnable() {
@@ -979,15 +979,24 @@ public class ReaderActivity extends BaseActivity {
             if (off != fkOffset) {
                 fkOffset = off;
                 fkStart = now;
-                fkDuration = Math.max(400L, (long) pageView.focusLineWords() * 60000L / settings.getFocusWpm());
+                fkTimes = focusTimes();
             }
-            float f = Math.min(1f, (now - fkStart) / (float) fkDuration);
-            int a = pageView.focusLineStart();
-            int b = pageView.focusLineEnd();
-            pageView.setFocusProgress(a + (int) Math.ceil((b - a) * f));
-            autoHandler.postDelayed(this, f < 1f ? 40 : 250);
+            long elapsed = now - fkStart;
+            pageView.setFocusProgress(pageView.focusLineStart()
+                    + com.smartreader.app.reader.FocusTiming.litCount(fkTimes, elapsed));
+            autoHandler.postDelayed(this, elapsed < com.smartreader.app.reader.FocusTiming.total(fkTimes) ? 40 : 250);
         }
     };
+
+    private long[] focusTimes() {
+        int a = pageView.focusLineStart();
+        int b = pageView.focusLineEnd();
+        if (a < 0 || b <= a || b > viewText.length()) {
+            return new long[0];
+        }
+        return com.smartreader.app.reader.FocusTiming.build(viewText.substring(a, b).replace('\n', ' '),
+                60000 / Math.max(1, settings.getFocusWpm()), settings.getSpeechPause());
+    }
 
     private void startFocusKaraoke() {
         autoHandler.removeCallbacks(focusKaraoke);
@@ -1071,7 +1080,7 @@ public class ReaderActivity extends BaseActivity {
     }
 
     private void scheduleAuto() {
-        long ms = (long) pageView.focusLineWords() * 60000L / settings.getFocusWpm();
+        long ms = com.smartreader.app.reader.FocusTiming.total(focusTimes());
         autoHandler.postDelayed(autoStep, Math.max(400, ms));
     }
 

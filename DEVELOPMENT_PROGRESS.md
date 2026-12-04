@@ -121,3 +121,6 @@
 - Historial: guarda y muestra la ultima linea leida (BD v6, `last_line`).
 - PDF: fotos/ilustraciones recortadas del original (PDFium + deteccion PDFBox), guardadas en `files/figures/<libro>/` y mostradas sobre el texto de la pagina.
 - Ajustes del lector: opcion "Ver el texto en cursiva".
+
+## v1.0.5
+- Focus: el karaoke y el avance automatico respetan las pausas de comas, puntos, puntos suspensivos, dos puntos y guiones (FocusTiming), con la intensidad de pausas literarias.
