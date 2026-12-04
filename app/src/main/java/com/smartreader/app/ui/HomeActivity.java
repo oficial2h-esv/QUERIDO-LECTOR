@@ -78,20 +78,21 @@ public class HomeActivity extends BaseActivity {
         Intent intent;
         if (screen == Screen.SETTINGS) {
             intent = new Intent(this, SettingsActivity.class);
-        } else if (screen == Screen.PERSONAL_LIBRARY) {
+        } else if (screen == Screen.PERSONAL_LIBRARY || screen == Screen.SCAN_BOOK) {
             intent = new Intent(this, PersonalLibraryActivity.class);
         } else if (screen == Screen.HISTORY) {
             intent = new Intent(this, HistoryActivity.class);
         } else if (screen == Screen.NOTES_BOOKMARKS) {
             intent = new Intent(this, NotesBookmarksActivity.class);
-        } else if (screen == Screen.READER || screen == Screen.CHAPTER_INDEX) {
+        } else if (screen == Screen.READER || screen == Screen.CHAPTER_INDEX || screen == Screen.FOCUS
+                || screen == Screen.READ_ME || screen == Screen.TRANSLATOR) {
             ReadingProgress last = new ReadingRepository(this, LocalUser.ID).lastRead();
             if (last == null) {
                 toast(R.string.no_book_to_read);
                 intent = new Intent(this, PersonalLibraryActivity.class);
             } else {
-                intent = new Intent(this, screen == Screen.READER ? ReaderActivity.class
-                        : ChapterIndexActivity.class);
+                intent = new Intent(this, screen == Screen.CHAPTER_INDEX ? ChapterIndexActivity.class
+                        : ReaderActivity.class);
                 intent.putExtra(BookDetailActivity.EXTRA_BOOK_ID, last.bookId);
                 if (screen == Screen.CHAPTER_INDEX) {
                     intent.putExtra(ChapterIndexActivity.EXTRA_CURRENT, last.chapter);

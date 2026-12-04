@@ -133,3 +133,6 @@
 
 ## v1.0.8
 - Version visible (pequena) en las cabeceras y en el lector.
+
+## v1.0.9
+- Inicio: Escanear libro, Focus, Read Me y Traductor ya no figuran como Pendiente; abren biblioteca o el ultimo libro leido.
