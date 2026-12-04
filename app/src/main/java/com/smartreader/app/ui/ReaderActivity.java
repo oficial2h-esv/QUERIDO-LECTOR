@@ -502,7 +502,42 @@ public class ReaderActivity extends BaseActivity {
         currentOffset = translatedView && offset != Integer.MAX_VALUE
                 ? (int) Math.min(viewText.length(), (long) offset * viewText.length() / origLen) : offset;
         pageView.setChapterText(viewText, viewSpans);
+        pageView.setHeader(null);
         relayout();
+        loadFigures(c);
+    }
+
+    private com.smartreader.app.reader.FigureStore figures;
+
+    /** Muestra las fotos de la pagina del PDF encima de su texto (se recortan del original la primera vez). */
+    private void loadFigures(final int c) {
+        if (book == null || !Book.FORMAT_PDF.equals(book.format) || book.filePath == null) {
+            return;
+        }
+        final int w = pageView.getWidth() - pageView.getPaddingLeft() - pageView.getPaddingRight();
+        final int h = pageView.getHeight() - pageView.getPaddingTop() - pageView.getPaddingBottom();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        if (figures == null) {
+            figures = new com.smartreader.app.reader.FigureStore(this, book.id, new java.io.File(book.filePath));
+        }
+        final com.smartreader.app.reader.FigureStore store = figures;
+        new AsyncTask<Void, Void, android.graphics.Bitmap>() {
+            @Override
+            protected android.graphics.Bitmap doInBackground(Void... p) {
+                return store.load(c, w, h * 6 / 10);
+            }
+
+            @Override
+            protected void onPostExecute(android.graphics.Bitmap bmp) {
+                if (bmp == null || destroyed || chapter != c) {
+                    return;
+                }
+                pageView.setHeader(bmp);
+                relayout();
+            }
+        }.execute();
     }
 
     private void loadView(int c) {
@@ -615,8 +650,34 @@ public class ReaderActivity extends BaseActivity {
 
     private void saveProgress() {
         if (content != null) {
-            reading.saveProgress(book.id, chapter, toOrig(currentOffset), content.percent(chapter, toOrig(currentOffset)));
+            reading.saveProgress(book.id, chapter, toOrig(currentOffset),
+                    content.percent(chapter, toOrig(currentOffset)), lastLineText());
         }
+    }
+
+    /** Linea que se estaba leyendo, para mostrarla en el historial. */
+    private String lastLineText() {
+        int n = viewText.length();
+        if (n == 0) {
+            return "";
+        }
+        int pos = Math.max(0, Math.min(currentOffset, n - 1));
+        int a = viewText.lastIndexOf('\n', pos) + 1;
+        int b = viewText.indexOf('\n', pos);
+        if (b < 0) {
+            b = n;
+        }
+        if (b - a > 110) {
+            a = pos;
+            b = Math.min(b, a + 110);
+        }
+        return viewText.substring(a, b).trim();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        startFocusKaraoke();
     }
 
     private void updateInfo() {
@@ -642,6 +703,7 @@ public class ReaderActivity extends BaseActivity {
         int spacing = focusOn ? settings.getFocusLineSpacing() : settings.getReaderLineSpacing();
         pageView.setStyle(px, spacing / 100f, pal.text, pal.highlight);
         int dim = ReaderPalette.blend(pal.text, pal.background, settings.getFocusDim() / 100f);
+        pageView.setAllItalic(settings.getReaderItalic());
         pageView.setFocusStyle(focusOn, focusOn && settings.getFocusBold(),
                 focusOn ? settings.getFocusWordSpacing() : 0, dim, pal.highlight & 0x55FFFFFF | 0x55000000);
         pageView.setNarrationStyle(ReaderPalette.blend(pal.text, pal.background, 0.72f),
@@ -856,6 +918,18 @@ public class ReaderActivity extends BaseActivity {
         box.addView(contrast);
         box.addView(themeLabel);
         box.addView(themes);
+        android.widget.CheckBox italic = new android.widget.CheckBox(dc);
+        italic.setText(R.string.reader_italic);
+        italic.setChecked(settings.getReaderItalic());
+        italic.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton v, boolean checked) {
+                settings.setReaderItalic(checked);
+                applyStyle();
+                relayout();
+            }
+        });
+        box.addView(italic);
         android.widget.ScrollView scroll = new android.widget.ScrollView(dc);
         scroll.addView(box);
         b.setTitle(R.string.reader_settings).setView(scroll).setPositiveButton(R.string.close, null).show();
@@ -884,6 +958,45 @@ public class ReaderActivity extends BaseActivity {
 
     // ---- Focus ----
 
+    private long lastSaveAt;
+    private int fkOffset = -1;
+    private long fkStart;
+    private long fkDuration = 1;
+
+    /** Karaoke del modo Focus: la linea con foco se ilumina en dorado al ritmo de las palabras por minuto. */
+    private final Runnable focusKaraoke = new Runnable() {
+        @Override
+        public void run() {
+            if (destroyed || !focusOn || speechOn) {
+                return;
+            }
+            int off = pageView.getFocusOffset();
+            if (off < 0) {
+                autoHandler.postDelayed(this, 250);
+                return;
+            }
+            long now = android.os.SystemClock.uptimeMillis();
+            if (off != fkOffset) {
+                fkOffset = off;
+                fkStart = now;
+                fkDuration = Math.max(400L, (long) pageView.focusLineWords() * 60000L / settings.getFocusWpm());
+            }
+            float f = Math.min(1f, (now - fkStart) / (float) fkDuration);
+            int a = pageView.focusLineStart();
+            int b = pageView.focusLineEnd();
+            pageView.setFocusProgress(a + (int) Math.ceil((b - a) * f));
+            autoHandler.postDelayed(this, f < 1f ? 40 : 250);
+        }
+    };
+
+    private void startFocusKaraoke() {
+        autoHandler.removeCallbacks(focusKaraoke);
+        fkOffset = -1;
+        if (focusOn && !speechOn) {
+            focusKaraoke.run();
+        }
+    }
+
     private void setFocus(boolean on) {
         if (on == focusOn || content == null) {
             return;
@@ -900,9 +1013,12 @@ public class ReaderActivity extends BaseActivity {
                 setChrome(false);
             }
         } else {
+            autoHandler.removeCallbacks(focusKaraoke);
+            pageView.setFocusProgress(-1);
             setChrome(true);
         }
         relayout();
+        startFocusKaraoke();
         if (!on) {
             saveProgress();
         }
@@ -1271,9 +1387,12 @@ public class ReaderActivity extends BaseActivity {
         speechOn = on;
         if (on) {
             setAuto(false);
+            autoHandler.removeCallbacks(focusKaraoke);
+            pageView.setFocusProgress(-1);
         }
         updatePanels();
         if (!on) {
+            startFocusKaraoke();
             karaoke.removeCallbacks(karaokeTick);
             if (translatedView) {
                 // al salir de Read Me se vuelve al texto original, en la misma posicion
@@ -1353,6 +1472,10 @@ public class ReaderActivity extends BaseActivity {
             karaoke.removeCallbacks(karaokeTick);
             karaokeTick.run();
             currentOffset = start;
+            if (kStart - lastSaveAt > 4000) {
+                lastSaveAt = kStart;
+                saveProgress();
+            }
         }
 
         @Override
@@ -1514,6 +1637,7 @@ public class ReaderActivity extends BaseActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        autoHandler.removeCallbacks(focusKaraoke);
         setAuto(false);
         if (speech != null && speech.isSpeaking()) {
             speech.pause();
@@ -1524,6 +1648,16 @@ public class ReaderActivity extends BaseActivity {
     @Override
     protected void onDestroy() {
         destroyed = true;
+        if (figures != null) {
+            final com.smartreader.app.reader.FigureStore f = figures;
+            figures = null;
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    f.close();
+                }
+            }).start();
+        }
         autoHandler.removeCallbacksAndMessages(null);
         karaoke.removeCallbacksAndMessages(null);
         if (activeTranslator != null) {

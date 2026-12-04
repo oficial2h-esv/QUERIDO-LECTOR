@@ -96,6 +96,14 @@ public final class AppSettings {
         prefs.edit().putInt("focus_dim", clamp(v, 0, 95)).apply();
     }
 
+    public boolean getReaderItalic() {
+        return prefs.getBoolean("reader_italic", false);
+    }
+
+    public void setReaderItalic(boolean v) {
+        prefs.edit().putBoolean("reader_italic", v).apply();
+    }
+
     public boolean getFocusBold() {
         return prefs.getBoolean("focus_bold", true);
     }

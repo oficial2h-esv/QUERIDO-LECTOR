@@ -248,4 +248,5 @@
     <string name="voice_standard">estándar</string>
     <string name="voice_download_hint">Voz no instalada: al elegirla podrás descargarla para usarla sin internet.</string>
     <string name="compare_prep">Comparar con la página original</string>
+    <string name="reader_italic">Ver el texto en cursiva</string>
 </resources>

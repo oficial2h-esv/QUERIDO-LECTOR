@@ -238,4 +238,5 @@
     <string name="voice_standard">standard</string>
     <string name="voice_download_hint">Voice not installed: choose it to download it for offline use.</string>
     <string name="compare_prep">Compare with original page</string>
+    <string name="reader_italic">Show text in italics</string>
 </resources>

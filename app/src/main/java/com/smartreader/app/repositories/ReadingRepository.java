@@ -53,6 +53,10 @@ public class ReadingRepository {
     // ---- progreso e historial ----
 
     public void saveProgress(String bookId, int chapter, int charOffset, int percent) {
+        saveProgress(bookId, chapter, charOffset, percent, "");
+    }
+
+    public void saveProgress(String bookId, int chapter, int charOffset, int percent, String lastLine) {
         ContentValues v = new ContentValues();
         v.put("book_id", bookId);
         v.put("owner_id", ownerId);
@@ -60,13 +64,14 @@ public class ReadingRepository {
         v.put("char_offset", charOffset);
         v.put("percent", percent);
         v.put("updated_at", System.currentTimeMillis());
+        v.put("last_line", lastLine == null ? "" : lastLine);
         helper.getWritableDatabase().insertWithOnConflict("reading_progress", null, v,
                 SQLiteDatabase.CONFLICT_REPLACE);
     }
 
     public ReadingProgress getProgress(String bookId) {
         Cursor c = helper.getReadableDatabase().rawQuery(
-                "SELECT p.book_id, b.title, p.chapter, p.char_offset, p.percent, p.updated_at "
+                "SELECT p.book_id, b.title, p.chapter, p.char_offset, p.percent, p.updated_at, p.last_line "
                         + "FROM reading_progress p JOIN books b ON b.id=p.book_id AND b.owner_id=p.owner_id "
                         + "WHERE p.owner_id=? AND p.book_id=?", new String[]{ownerId, bookId});
         try {
@@ -79,7 +84,7 @@ public class ReadingRepository {
     /** Libros leidos, del mas reciente al mas antiguo. */
     public List<ReadingProgress> history() {
         Cursor c = helper.getReadableDatabase().rawQuery(
-                "SELECT p.book_id, b.title, p.chapter, p.char_offset, p.percent, p.updated_at "
+                "SELECT p.book_id, b.title, p.chapter, p.char_offset, p.percent, p.updated_at, p.last_line "
                         + "FROM reading_progress p JOIN books b ON b.id=p.book_id AND b.owner_id=p.owner_id "
                         + "WHERE p.owner_id=? ORDER BY p.updated_at DESC", new String[]{ownerId});
         List<ReadingProgress> out = new ArrayList<ReadingProgress>();
@@ -111,6 +116,7 @@ public class ReadingRepository {
         p.charOffset = c.getInt(3);
         p.percent = c.getInt(4);
         p.updatedAt = c.getLong(5);
+        p.lastLine = c.getString(6);
         return p;
     }
 

@@ -8,4 +8,5 @@ public class ReadingProgress {
     public int charOffset;
     public int percent;
     public long updatedAt;
+    public String lastLine = "";
 }

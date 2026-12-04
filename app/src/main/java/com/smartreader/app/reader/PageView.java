@@ -124,6 +124,15 @@ public class PageView extends View {
         invalidate();
     }
 
+    /** Todo el texto en cursiva (inclinacion del tipo de letra, funciona con cualquier fuente). */
+    public void setAllItalic(boolean on) {
+        float skew = on ? -0.25f : 0f;
+        if (paint.getTextSkewX() != skew) {
+            paint.setTextSkewX(skew);
+            layoutDirty = true;
+        }
+    }
+
     public boolean isFocusEnabled() {
         return focusEnabled;
     }
@@ -195,7 +204,7 @@ public class PageView extends View {
             return;
         }
         int top = layout.getLineTop(pageFirstLine[page]);
-        int line = layout.getLineForVertical((int) (y - getPaddingTop() + top));
+        int line = layout.getLineForVertical((int) (y - getPaddingTop() - headerOffset() + top));
         line = Math.max(pageFirstLine[page], Math.min(line, pageLastLine[page]));
         while (line < pageLastLine[page] && isBlank(line)) {
             line++;
@@ -232,9 +241,70 @@ public class PageView extends View {
             text.setSpan(new StyleSpan(style), sp[0], sp[1], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         highlightSpan = null;
+        focusSpans = new Object[0];
         focusOffset = -1;
         narrating = false;
         layoutDirty = true;
+    }
+
+    private Object[] focusSpans = new Object[0];
+
+    // fotos de la pagina del PDF: se dibujan sobre el texto en la primera pagina del capitulo
+    private android.graphics.Bitmap header;
+    private int headerH;
+
+    /** Foto(s) de la pagina original; null la quita. Hay que llamar a {@link #rebuild()} despues. */
+    public void setHeader(android.graphics.Bitmap bmp) {
+        header = bmp;
+        layoutHeight = -1;
+    }
+
+    public boolean hasHeader() {
+        return header != null;
+    }
+
+    private int headerOffset() {
+        return page == 0 && header != null ? headerH : 0;
+    }
+
+    /** Karaoke de la linea con foco: letras hasta {@code upTo} en dorado y el resto atenuado; -1 lo quita. */
+    public void setFocusProgress(int upTo) {
+        for (Object o : focusSpans) {
+            text.removeSpan(o);
+        }
+        focusSpans = new Object[0];
+        if (upTo >= 0 && focusEnabled && focusOffset >= 0 && layout != null && !narrating) {
+            int line = layout.getLineForOffset(Math.min(focusOffset, text.length()));
+            int start = layout.getLineStart(line);
+            int end = Math.min(text.length(), layout.getLineEnd(line));
+            if (end > start) {
+                ForegroundColorSpan unread = new ForegroundColorSpan(narrMid);
+                text.setSpan(unread, start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                int to = Math.max(start, Math.min(end, upTo));
+                if (to > start) {
+                    ForegroundColorSpan read = new ForegroundColorSpan(narrGold);
+                    text.setSpan(read, start, to, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    focusSpans = new Object[]{unread, read};
+                } else {
+                    focusSpans = new Object[]{unread};
+                }
+            }
+        }
+        invalidate();
+    }
+
+    public int focusLineStart() {
+        if (layout == null || focusOffset < 0) {
+            return -1;
+        }
+        return layout.getLineStart(layout.getLineForOffset(Math.min(focusOffset, text.length())));
+    }
+
+    public int focusLineEnd() {
+        if (layout == null || focusOffset < 0) {
+            return -1;
+        }
+        return layout.getLineEnd(layout.getLineForOffset(Math.min(focusOffset, text.length())));
     }
 
     /** Colores de la narracion: resto del texto atenuado, letras pendientes y letras ya narradas (dorado). */
@@ -287,7 +357,7 @@ public class PageView extends View {
             return -1;
         }
         int top = layout.getLineTop(pageFirstLine[page]);
-        int line = layout.getLineForVertical((int) (y - getPaddingTop() + top));
+        int line = layout.getLineForVertical((int) (y - getPaddingTop() - headerOffset() + top));
         line = Math.max(pageFirstLine[page], Math.min(line, pageLastLine[page]));
         int off = layout.getOffsetForHorizontal(line, x - getPaddingLeft());
         return Math.max(0, Math.min(off, text.length() - 1));
@@ -332,14 +402,16 @@ public class PageView extends View {
         int[] last = new int[lines];
         int count = 0;
         int start = 0;
+        headerH = header == null ? 0 : Math.min(header.getHeight(), height * 3 / 4);
         while (start < lines) {
+            int limit = count == 0 ? height - headerH : height;
             // las lineas en blanco iniciales de una pagina no aportan nada
             while (start < lines - 1 && count > 0 && isBlank(start)) {
                 start++;
             }
             int top = layout.getLineTop(start);
             int end = start;
-            while (end + 1 < lines && layout.getLineBottom(end + 1) - top <= height) {
+            while (end + 1 < lines && layout.getLineBottom(end + 1) - top <= limit) {
                 end++;
             }
             first[count] = start;
@@ -420,7 +492,12 @@ public class PageView extends View {
         int top = layout.getLineTop(pageFirstLine[page]);
         int bottom = layout.getLineBottom(pageLastLine[page]);
         canvas.save();
-        canvas.translate(getPaddingLeft(), getPaddingTop() - top);
+        if (page == 0 && header != null) {
+            int hw = header.getWidth() * headerH / Math.max(1, header.getHeight());
+            canvas.drawBitmap(header, null, new android.graphics.Rect(getPaddingLeft(), getPaddingTop(),
+                    getPaddingLeft() + hw, getPaddingTop() + headerH), null);
+        }
+        canvas.translate(getPaddingLeft(), getPaddingTop() - top + headerOffset());
         if (narrating) {
             paint.setColor(narrDim);
             canvas.clipRect(0, top, layoutWidth, bottom);

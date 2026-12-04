@@ -117,6 +117,34 @@ public final class PdfBook {
         return bmp;
     }
 
+    /** Recorta una zona de la pagina (fracciones x0,y0,x1,y1 desde arriba) con el ancho pedido. */
+    public synchronized Bitmap renderCrop(int page, float fx0, float fy0, float fx1, float fy1, int maxW) {
+        if (closed || page < 0 || page >= pageCount || maxW <= 0) {
+            return null;
+        }
+        core.openPage(doc, page);
+        Size size = core.getPageSize(doc, page);
+        float pw = Math.max(1, size.getWidth());
+        float ph = Math.max(1, size.getHeight());
+        float cw = (fx1 - fx0) * pw;
+        float ch = (fy1 - fy0) * ph;
+        float scale = Math.min(maxW / cw, 4f);
+        int w = Math.max(1, Math.round(cw * scale));
+        int h = Math.max(1, Math.round(ch * scale));
+        if ((long) w * h > MAX_PIXELS) {
+            float k = (float) Math.sqrt((double) MAX_PIXELS / ((long) w * h));
+            scale *= k;
+            w = Math.max(1, Math.round(cw * scale));
+            h = Math.max(1, Math.round(ch * scale));
+        }
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565);
+        bmp.eraseColor(0xFFFFFFFF);
+        int pageW = Math.round(pw * scale);
+        int pageH = Math.round(ph * scale);
+        core.renderPageBitmap(doc, bmp, page, -Math.round(fx0 * pageW), -Math.round(fy0 * pageH), pageW, pageH);
+        return bmp;
+    }
+
     public synchronized void close() {
         if (closed) {
             return;

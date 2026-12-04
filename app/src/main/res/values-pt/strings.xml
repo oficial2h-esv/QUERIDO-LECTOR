@@ -238,4 +238,5 @@
     <string name="voice_standard">padrão</string>
     <string name="voice_download_hint">Voz não instalada: ao escolhê-la você poderá baixá-la para usar offline.</string>
     <string name="compare_prep">Comparar com a página original</string>
+    <string name="reader_italic">Ver o texto em itálico</string>
 </resources>

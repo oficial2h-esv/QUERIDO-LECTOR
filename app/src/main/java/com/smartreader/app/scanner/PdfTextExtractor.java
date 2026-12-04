@@ -3,6 +3,22 @@ package com.smartreader.app.scanner;
 import android.content.Context;
 
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
+import com.tom_roush.pdfbox.contentstream.PDFStreamEngine;
+import com.tom_roush.pdfbox.contentstream.operator.DrawObject;
+import com.tom_roush.pdfbox.contentstream.operator.Operator;
+import com.tom_roush.pdfbox.contentstream.operator.state.Concatenate;
+import com.tom_roush.pdfbox.contentstream.operator.state.Restore;
+import com.tom_roush.pdfbox.contentstream.operator.state.Save;
+import com.tom_roush.pdfbox.contentstream.operator.state.SetGraphicsStateParameters;
+import com.tom_roush.pdfbox.contentstream.operator.state.SetMatrix;
+import com.tom_roush.pdfbox.cos.COSBase;
+import com.tom_roush.pdfbox.cos.COSName;
+import com.tom_roush.pdfbox.pdmodel.PDPage;
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle;
+import com.tom_roush.pdfbox.pdmodel.graphics.PDXObject;
+import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject;
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import com.tom_roush.pdfbox.util.Matrix;
 import com.tom_roush.pdfbox.io.MemoryUsageSetting;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
 import com.tom_roush.pdfbox.pdmodel.font.PDFont;
@@ -62,6 +78,75 @@ public final class PdfTextExtractor implements java.io.Closeable {
         collector.setEndPage(page + 1);
         collector.getText(doc);
         return LiteraryLayout.build(collector.finish());
+    }
+
+    /**
+     * Fotos e ilustraciones de la pagina (0-based) como {x0, y0, x1, y1} en fracciones de la pagina, con y
+     * desde arriba. Se ignoran adornos diminutos y las imagenes que ocupan casi toda la pagina (paginas escaneadas).
+     */
+    public List<float[]> imageBoxes(int page) throws IOException {
+        List<float[]> out = new ArrayList<float[]>();
+        PDPage pg = doc.getPage(page);
+        if (pg.getRotation() != 0) {
+            return out;
+        }
+        PDRectangle box = pg.getCropBox();
+        float pw = box.getWidth();
+        float ph = box.getHeight();
+        if (pw <= 0 || ph <= 0) {
+            return out;
+        }
+        ImageFinder finder = new ImageFinder();
+        finder.processPage(pg);
+        for (float[] b : finder.boxes) {
+            float w = Math.abs(b[2]) / pw;
+            float h = Math.abs(b[3]) / ph;
+            if (w < 0.12f || h < 0.06f || (w > 0.9f && h > 0.8f)) {
+                continue;
+            }
+            float x0 = Math.max(0f, (b[0] - box.getLowerLeftX()) / pw);
+            float x1 = Math.min(1f, x0 + w);
+            float y1 = Math.min(1f, 1f - (b[1] - box.getLowerLeftY()) / ph);
+            float y0 = Math.max(0f, y1 - h);
+            if (x1 > x0 && y1 > y0) {
+                out.add(new float[]{x0, y0, x1, y1});
+            }
+        }
+        java.util.Collections.sort(out, new java.util.Comparator<float[]>() {
+            @Override
+            public int compare(float[] a, float[] b) {
+                return Float.compare(a[1], b[1]);
+            }
+        });
+        return out;
+    }
+
+    private static final class ImageFinder extends PDFStreamEngine {
+        final List<float[]> boxes = new ArrayList<float[]>();
+
+        ImageFinder() {
+            addOperator(new Concatenate());
+            addOperator(new DrawObject());
+            addOperator(new SetGraphicsStateParameters());
+            addOperator(new Save());
+            addOperator(new Restore());
+            addOperator(new SetMatrix());
+        }
+
+        @Override
+        protected void processOperator(Operator operator, List<COSBase> operands) throws IOException {
+            if ("Do".equals(operator.getName()) && !operands.isEmpty() && operands.get(0) instanceof COSName) {
+                PDXObject x = getResources().getXObject((COSName) operands.get(0));
+                if (x instanceof PDImageXObject) {
+                    Matrix m = getGraphicsState().getCurrentTransformationMatrix();
+                    boxes.add(new float[]{m.getTranslateX(), m.getTranslateY(), m.getScalingFactorX(), m.getScalingFactorY()});
+                } else if (x instanceof PDFormXObject) {
+                    showForm((PDFormXObject) x);
+                }
+            } else {
+                super.processOperator(operator, operands);
+            }
+        }
     }
 
     private static final class LineCollector extends PDFTextStripper {

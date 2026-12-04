@@ -72,8 +72,11 @@ public class HistoryActivity extends BaseActivity {
         List<ListRowAdapter.Row> rows = new ArrayList<ListRowAdapter.Row>();
         for (ReadingProgress p : items) {
             String date = DateFormat.getMediumDateFormat(this).format(new Date(p.updatedAt));
-            rows.add(new ListRowAdapter.Row(p.bookTitle,
-                    getString(R.string.history_item, p.chapter + 1, p.percent, date), false));
+            String info = getString(R.string.history_item, p.chapter + 1, p.percent, date);
+            if (p.lastLine != null && p.lastLine.length() > 0) {
+                info += "\n\u201c" + p.lastLine + "\u201d";
+            }
+            rows.add(new ListRowAdapter.Row(p.bookTitle, info, false));
         }
         adapter.setRows(rows);
         findViewById(R.id.list_empty).setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);

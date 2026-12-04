@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 /** Base SQLite local. Cada cambio de esquema exige subir VERSION y migrar en onUpgrade. */
 public final class DbHelper extends SQLiteOpenHelper {
     public static final String DB_NAME = "smartreader.db";
-    public static final int VERSION = 5;
+    public static final int VERSION = 6;
 
     private static DbHelper instance;
 
@@ -98,6 +98,7 @@ public final class DbHelper extends SQLiteOpenHelper {
                 + "char_offset INTEGER NOT NULL,"
                 + "percent INTEGER NOT NULL,"
                 + "updated_at INTEGER NOT NULL,"
+                + "last_line TEXT NOT NULL DEFAULT '',"
                 + "PRIMARY KEY (book_id, owner_id))");
         db.execSQL("CREATE TABLE bookmarks ("
                 + "id TEXT PRIMARY KEY,"
@@ -129,6 +130,10 @@ public final class DbHelper extends SQLiteOpenHelper {
         }
         if (oldVersion < 5) {
             createTranslationTable(db);
+        }
+        if (oldVersion >= 2 && oldVersion < 6) {
+            // v1.0.4: ultima linea leida en el historial
+            db.execSQL("ALTER TABLE reading_progress ADD COLUMN last_line TEXT NOT NULL DEFAULT ''");
         }
         if (oldVersion < 3) {
             createPageTextTable(db);
