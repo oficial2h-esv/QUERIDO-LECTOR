@@ -130,3 +130,6 @@
 
 ## v1.0.7
 - Corrige "Failed resolution of ArrayMap" al abrir libros: PDFium necesita support-compat (antes excluido). Las fotos ya no pueden impedir abrir un libro.
+
+## v1.0.8
+- Version visible (pequena) en las cabeceras y en el lector.

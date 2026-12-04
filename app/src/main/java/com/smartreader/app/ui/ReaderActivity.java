@@ -141,7 +141,10 @@ public class ReaderActivity extends BaseActivity {
             finish();
             return;
         }
-        ((TextView) findViewById(R.id.reader_title)).setText(book.title);
+        android.text.SpannableString titleText = new android.text.SpannableString("v" + versionName() + "  " + book.title);
+        int vEnd = versionName().length() + 1;
+        titleText.setSpan(new android.text.style.RelativeSizeSpan(0.55f), 0, vEnd, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        ((TextView) findViewById(R.id.reader_title)).setText(titleText);
         wireControls();
         applyStyle();
         message.setText(R.string.reader_loading);

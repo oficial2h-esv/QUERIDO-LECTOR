@@ -44,6 +44,7 @@ public abstract class BaseActivity extends Activity {
     /** Configura la cabecera comun (view_header). */
     protected void setupHeader(int titleRes, boolean showBack) {
         ((TextView) findViewById(R.id.header_title)).setText(titleRes);
+        ((TextView) findViewById(R.id.header_version)).setText("v" + versionName());
         View back = findViewById(R.id.header_back);
         back.setVisibility(showBack ? View.VISIBLE : View.GONE);
         back.setOnClickListener(new View.OnClickListener() {
@@ -52,5 +53,14 @@ public abstract class BaseActivity extends Activity {
                 finish();
             }
         });
+    }
+
+    /** Version instalada, para saber de un vistazo si la app se actualizo. */
+    protected String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "";
+        }
     }
 }
