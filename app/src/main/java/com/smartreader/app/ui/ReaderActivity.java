@@ -502,7 +502,7 @@ public class ReaderActivity extends BaseActivity {
         currentOffset = translatedView && offset != Integer.MAX_VALUE
                 ? (int) Math.min(viewText.length(), (long) offset * viewText.length() / origLen) : offset;
         pageView.setChapterText(viewText, viewSpans);
-        pageView.setHeader(null);
+        pageView.setFigures(null, null, false);
         relayout();
         loadFigures(c);
     }
@@ -523,18 +523,19 @@ public class ReaderActivity extends BaseActivity {
             figures = new com.smartreader.app.reader.FigureStore(this, book.id, new java.io.File(book.filePath));
         }
         final com.smartreader.app.reader.FigureStore store = figures;
-        new AsyncTask<Void, Void, android.graphics.Bitmap>() {
+        final int textLen = content.chapters.get(c).text.trim().length();
+        new AsyncTask<Void, Void, com.smartreader.app.reader.FigureStore.Result>() {
             @Override
-            protected android.graphics.Bitmap doInBackground(Void... p) {
-                return store.load(c, w, h * 6 / 10);
+            protected com.smartreader.app.reader.FigureStore.Result doInBackground(Void... p) {
+                return store.load(c, w, h * 6 / 10, textLen);
             }
 
             @Override
-            protected void onPostExecute(android.graphics.Bitmap bmp) {
-                if (bmp == null || destroyed || chapter != c) {
+            protected void onPostExecute(com.smartreader.app.reader.FigureStore.Result r) {
+                if (r == null || destroyed || chapter != c) {
                     return;
                 }
-                pageView.setHeader(bmp);
+                pageView.setFigures(r.top, r.bottom, r.full);
                 relayout();
             }
         }.execute();

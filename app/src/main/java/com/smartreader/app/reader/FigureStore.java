@@ -31,14 +31,41 @@ public final class FigureStore {
         this.dir = new File(this.context.getFilesDir(), "figures/" + bookId);
     }
 
+    /** Fotos de una pagina: arriba, abajo (segun su posicion original) y si la principal ocupa la pantalla. */
+    public static final class Result {
+        public Bitmap top;
+        public Bitmap bottom;
+        public boolean full;
+    }
+
     /** Imagen compuesta con las figuras de la pagina, del ancho pedido y de alto maximo maxH; null si no hay. */
-    public synchronized Bitmap load(int page, int width, int maxH) {
+    public synchronized Result load(int page, int width, int maxH, int textLen) {
         try {
-            List<File> files = files(page, width);
+            List<File> files = files(page, width, textLen);
             if (files.isEmpty()) {
                 return null;
             }
-            return compose(files, width, maxH);
+            Result r = new Result();
+            List<File> top = new ArrayList<File>();
+            List<File> bottom = new ArrayList<File>();
+            for (File f : files) {
+                String n = f.getName();
+                if (n.endsWith("_F.jpg")) {
+                    r.full = true;
+                    top.add(f);
+                } else if (n.endsWith("_B.jpg")) {
+                    bottom.add(f);
+                } else {
+                    top.add(f);
+                }
+            }
+            if (r.full) {
+                r.top = compose(top, width, maxH);
+            } else {
+                r.top = top.isEmpty() ? null : compose(top, width, maxH);
+                r.bottom = bottom.isEmpty() ? null : compose(bottom, width, maxH);
+            }
+            return r.top == null && r.bottom == null ? null : r;
         } catch (IOException e) {
             return null;
         } catch (RuntimeException e) {
@@ -48,9 +75,9 @@ public final class FigureStore {
         }
     }
 
-    private List<File> files(int page, int width) throws IOException {
+    private List<File> files(int page, int width, int textLen) throws IOException {
         List<File> out = new ArrayList<File>();
-        File none = new File(dir, "p" + page + ".none");
+        File none = new File(dir, "q" + page + ".none");
         if (none.exists()) {
             return out;
         }
@@ -76,14 +103,17 @@ public final class FigureStore {
         if (render == null) {
             render = PdfBook.open(context, pdf);
         }
-        List<float[]> boxes = extractor.imageBoxes(page);
+        List<float[]> boxes = extractor.imageBoxes(page, textLen <= 200);
         for (int i = 0; i < boxes.size() && i < 6; i++) {
             float[] b = boxes.get(i);
-            Bitmap bmp = render.renderCrop(page, b[0], b[1], b[2], b[3], Math.max(width, 600));
+            boolean fullShot = (b[2] - b[0]) * (b[3] - b[1]) >= 0.5f && (b[2] - b[0]) > 0.6f && textLen <= 200;
+            Bitmap bmp = render.renderCrop(page, b[0], b[1], b[2], b[3], fullShot ? Math.max(width, 900) : Math.max(width, 600));
             if (bmp == null) {
                 continue;
             }
-            File f = new File(dir, prefix + i + ".jpg");
+            boolean full = (b[2] - b[0]) * (b[3] - b[1]) >= 0.5f && (b[2] - b[0]) > 0.6f && textLen <= 200;
+            String pos = full ? "F" : (b[1] + b[3]) / 2f > 0.5f ? "B" : "T";
+            File f = new File(dir, prefix + i + "_" + pos + ".jpg");
             FileOutputStream os = new FileOutputStream(f);
             try {
                 bmp.compress(Bitmap.CompressFormat.JPEG, 88, os);
@@ -94,7 +124,7 @@ public final class FigureStore {
             }
         }
         if (out.isEmpty()) {
-            new File(dir, "p" + page + ".none").createNewFile();
+            new File(dir, "q" + page + ".none").createNewFile();
         }
         return out;
     }

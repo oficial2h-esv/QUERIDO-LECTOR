@@ -124,3 +124,6 @@
 
 ## v1.0.5
 - Focus: el karaoke y el avance automatico respetan las pausas de comas, puntos, puntos suspensivos, dos puntos y guiones (FocusTiming), con la intensidad de pausas literarias.
+
+## v1.0.6
+- PDF: fotos a pantalla completa (con su pie) cuando la imagen ocupa la pagina; las demas se muestran arriba o abajo segun su posicion original.

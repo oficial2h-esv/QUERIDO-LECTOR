@@ -252,10 +252,20 @@ public class PageView extends View {
     // fotos de la pagina del PDF: se dibujan sobre el texto en la primera pagina del capitulo
     private android.graphics.Bitmap header;
     private int headerH;
+    private android.graphics.Bitmap footer;
+    private int footerH;
+    private boolean headerFull;
 
     /** Foto(s) de la pagina original; null la quita. Hay que llamar a {@link #rebuild()} despues. */
     public void setHeader(android.graphics.Bitmap bmp) {
-        header = bmp;
+        setFigures(bmp, null, false);
+    }
+
+    /** Fotos del capitulo: arriba (primera pagina), abajo (ultima pagina) o foto a pantalla casi completa. */
+    public void setFigures(android.graphics.Bitmap top, android.graphics.Bitmap bottom, boolean full) {
+        header = top;
+        footer = bottom;
+        headerFull = full;
         layoutHeight = -1;
     }
 
@@ -402,7 +412,8 @@ public class PageView extends View {
         int[] last = new int[lines];
         int count = 0;
         int start = 0;
-        headerH = header == null ? 0 : Math.min(header.getHeight(), height * 3 / 4);
+        headerH = header == null ? 0 : headerFull ? height * 82 / 100 : Math.min(header.getHeight(), height * 3 / 4);
+        footerH = footer == null ? 0 : Math.min(footer.getHeight(), height / 2) + 10;
         while (start < lines) {
             int limit = count == 0 ? height - headerH : height;
             // las lineas en blanco iniciales de una pagina no aportan nada
@@ -413,6 +424,12 @@ public class PageView extends View {
             int end = start;
             while (end + 1 < lines && layout.getLineBottom(end + 1) - top <= limit) {
                 end++;
+            }
+            if (footerH > 0 && end == lines - 1 && layout.getLineBottom(end) - top > limit - footerH) {
+                end = start;
+                while (end + 1 < lines && layout.getLineBottom(end + 1) - top <= limit - footerH) {
+                    end++;
+                }
             }
             first[count] = start;
             last[count] = end;
@@ -493,9 +510,25 @@ public class PageView extends View {
         int bottom = layout.getLineBottom(pageLastLine[page]);
         canvas.save();
         if (page == 0 && header != null) {
-            int hw = header.getWidth() * headerH / Math.max(1, header.getHeight());
-            canvas.drawBitmap(header, null, new android.graphics.Rect(getPaddingLeft(), getPaddingTop(),
-                    getPaddingLeft() + hw, getPaddingTop() + headerH), null);
+            int availW = getWidth() - getPaddingLeft() - getPaddingRight();
+            float k = Math.min((float) availW / header.getWidth(), (float) headerH / header.getHeight());
+            if (!headerFull) {
+                k = Math.min(k, 1f);
+            }
+            int hw = Math.round(header.getWidth() * k);
+            int hh = Math.round(header.getHeight() * k);
+            int x = getPaddingLeft() + (availW - hw) / 2;
+            int y = getPaddingTop() + (headerFull ? (headerH - hh) / 2 : 0);
+            canvas.drawBitmap(header, null, new android.graphics.Rect(x, y, x + hw, y + hh), null);
+        }
+        if (footer != null && page == getPageCount() - 1) {
+            int availW = getWidth() - getPaddingLeft() - getPaddingRight();
+            float k = Math.min(1f, Math.min((float) availW / footer.getWidth(), (float) (footerH - 10) / footer.getHeight()));
+            int fw = Math.round(footer.getWidth() * k);
+            int fh = Math.round(footer.getHeight() * k);
+            int textBottom = getPaddingTop() + headerOffset() + (bottom - top) + 10;
+            int x = getPaddingLeft() + (availW - fw) / 2;
+            canvas.drawBitmap(footer, null, new android.graphics.Rect(x, textBottom, x + fw, textBottom + fh), null);
         }
         canvas.translate(getPaddingLeft(), getPaddingTop() - top + headerOffset());
         if (narrating) {

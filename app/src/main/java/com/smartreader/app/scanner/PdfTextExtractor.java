@@ -84,7 +84,7 @@ public final class PdfTextExtractor implements java.io.Closeable {
      * Fotos e ilustraciones de la pagina (0-based) como {x0, y0, x1, y1} en fracciones de la pagina, con y
      * desde arriba. Se ignoran adornos diminutos y las imagenes que ocupan casi toda la pagina (paginas escaneadas).
      */
-    public List<float[]> imageBoxes(int page) throws IOException {
+    public List<float[]> imageBoxes(int page, boolean allowFullPage) throws IOException {
         List<float[]> out = new ArrayList<float[]>();
         PDPage pg = doc.getPage(page);
         if (pg.getRotation() != 0) {
@@ -101,7 +101,7 @@ public final class PdfTextExtractor implements java.io.Closeable {
         for (float[] b : finder.boxes) {
             float w = Math.abs(b[2]) / pw;
             float h = Math.abs(b[3]) / ph;
-            if (w < 0.12f || h < 0.06f || (w > 0.9f && h > 0.8f)) {
+            if (w < 0.12f || h < 0.06f || (!allowFullPage && w > 0.9f && h > 0.8f)) {
                 continue;
             }
             float x0 = Math.max(0f, (b[0] - box.getLowerLeftX()) / pw);
