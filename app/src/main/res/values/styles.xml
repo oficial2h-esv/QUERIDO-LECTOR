@@ -43,4 +43,13 @@
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">@color/gold</item>
     </style>
+    <style name="SrReaderButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">52dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:paddingLeft">2dp</item>
+        <item name="android:paddingRight">2dp</item>
+    </style>
 </resources>

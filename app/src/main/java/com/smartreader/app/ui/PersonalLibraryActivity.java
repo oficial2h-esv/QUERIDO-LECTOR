@@ -14,6 +14,7 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -196,27 +197,42 @@ public class PersonalLibraryActivity extends BaseActivity {
         public View getView(int position, View convertView, ViewGroup parent) {
             Book b = getItem(position);
             LinearLayout row = new LinearLayout(getContext());
-            row.setOrientation(LinearLayout.VERTICAL);
-            row.setPadding(dp(14), dp(12), dp(14), dp(12));
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(10), dp(10), dp(14), dp(10));
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(themeColor(R.attr.srSurface));
             bg.setCornerRadius(dp(12));
             bg.setStroke(dp(1), themeColor(R.attr.srAccent));
             row.setBackgroundDrawable(bg);
 
+            ImageView cover = new ImageView(getContext());
+            cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            cover.setLayoutParams(new LinearLayout.LayoutParams(dp(64), dp(90)));
+            row.addView(cover);
+            CoverLoader.load(getContext(), b, cover);
+
+            LinearLayout texts = new LinearLayout(getContext());
+            texts.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            tlp.leftMargin = dp(12);
+            texts.setLayoutParams(tlp);
+            row.addView(texts);
+
             TextView title = new TextView(getContext());
             title.setText(b.title);
             title.setTextSize(18);
             title.setTypeface(null, Typeface.BOLD);
             title.setTextColor(themeColor(R.attr.srTextPrimary));
-            row.addView(title);
+            texts.addView(title);
 
             String author = b.author == null ? getString(R.string.unknown) : b.author;
             TextView sub = new TextView(getContext());
             sub.setText(author + " · " + b.format + " · " + Formatter.formatFileSize(getContext(), b.fileSize));
             sub.setTextSize(14);
             sub.setTextColor(themeColor(R.attr.srTextSecondary));
-            row.addView(sub);
+            texts.addView(sub);
             return row;
         }
     }

@@ -21,6 +21,16 @@ jobs:
         with:
           gradle-version: 8.9
 
+      # Idiomas de OCR incluidos en el APK para que funcione sin internet (modelos de Tesseract 3.04.00).
+      - name: Descargar idiomas de OCR
+        run: |
+          mkdir -p app/src/main/assets/tessdata
+          for l in spa eng por; do
+            curl -fsSL -o app/src/main/assets/tessdata/$l.traineddata \
+              https://raw.githubusercontent.com/tesseract-ocr/tessdata/3.04.00/$l.traineddata
+          done
+          ls -l app/src/main/assets/tessdata
+
       - name: Pruebas unitarias
         run: gradle --no-daemon testDebugUnitTest
 

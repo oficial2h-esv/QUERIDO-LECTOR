@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/reader_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/reader_top"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/navy"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="8dp"
+            android:paddingRight="16dp">
+
+            <Button
+                android:id="@+id/reader_back"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@android:color/transparent"
+                android:contentDescription="@string/back"
+                android:text="‹"
+                android:textColor="@color/gold"
+                android:textSize="30sp"
+                tools:ignore="HardcodedText" xmlns:tools="http://schemas.android.com/tools" />
+
+            <TextView
+                android:id="@+id/reader_title"
+                style="@style/SrHeaderTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textSize="18sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingBottom="4dp"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp">
+
+            <Button
+                android:id="@+id/reader_btn_index"
+                style="@style/SrReaderButton"
+                android:text="@string/reader_index" />
+
+            <Button
+                android:id="@+id/reader_btn_bookmark"
+                style="@style/SrReaderButton"
+                android:text="@string/reader_bookmark" />
+
+            <Button
+                android:id="@+id/reader_btn_note"
+                style="@style/SrReaderButton"
+                android:text="@string/reader_note" />
+
+            <Button
+                android:id="@+id/reader_btn_text"
+                style="@style/SrReaderButton"
+                android:text="@string/pdf_text" />
+
+            <Button
+                android:id="@+id/reader_btn_mode"
+                style="@style/SrReaderButton"
+                android:text="@string/pdf_mode" />
+
+            <Button
+                android:id="@+id/reader_btn_fullscreen"
+                style="@style/SrReaderButton"
+                android:text="@string/reader_fullscreen" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <com.smartreader.app.reader.PdfPageView
+            android:id="@+id/reader_page"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <TextView
+            android:id="@+id/reader_message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:padding="24dp"
+            android:textSize="18sp" />
+
+        <Button
+            android:id="@+id/reader_open_external"
+            android:layout_width="wrap_content"
+            android:layout_height="64dp"
+            android:layout_gravity="center_horizontal|bottom"
+            android:layout_marginBottom="32dp"
+            android:text="@string/reader_open_external"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/reader_bottom"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/navy"
+        android:orientation="vertical"
+        android:padding="6dp">
+
+        <TextView
+            android:id="@+id/reader_info"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textColor="@color/cream"
+            android:textSize="14sp" />
+
+        <SeekBar
+            android:id="@+id/reader_seek"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="1000" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/reader_prev_chapter"
+                style="@style/SrReaderButton"
+                android:text="@string/reader_prev_chapter" />
+
+            <Button
+                android:id="@+id/reader_prev_page"
+                style="@style/SrReaderButton"
+                android:text="@string/reader_prev_page" />
+
+            <Button
+                android:id="@+id/reader_next_page"
+                style="@style/SrReaderButton"
+                android:text="@string/reader_next_page" />
+
+            <Button
+                android:id="@+id/reader_next_chapter"
+                style="@style/SrReaderButton"
+                android:text="@string/reader_next_chapter" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

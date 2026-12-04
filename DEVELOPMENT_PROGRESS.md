@@ -1,6 +1,36 @@
 # DEVELOPMENT_PROGRESS
 
-## Estado: FASE 2 completada (pendiente de autorización para la FASE 3)
+## Estado: FASE 4 codificada (Focus y Read Me; compila, sin probar en dispositivo). Falta autorización para la FASE 5
+
+## FASE 3: qué existe realmente
+
+| Elemento | Estado |
+|---|---|
+| SQLite v2 (migración): `reading_progress`, `bookmarks`, `notes` (con ON DELETE CASCADE) | Hecho; sin probar migración en dispositivo |
+| Lector de TXT (detecta Capítulo/Chapter/Prólogo/Parte/romanos; une líneas cortadas a mano; divide textos sin títulos en partes) y de EPUB (orden del spine, títulos del índice NCX/nav, entidades HTML) | Hecho; 6 pruebas unitarias OK; **sin probar con libros reales en tableta** |
+| Páginas: maquetación con `StaticLayout` y paginación por líneas; táctil (bordes y deslizar), teclas de volumen | Hecho; sin probar en dispositivo |
+| Navegación por páginas y capítulos, índice interactivo, barra de progreso con salto | Hecho |
+| Búsqueda dentro del libro (resaltado y salto al resultado) | Hecho (límite 100 resultados) |
+| Marcadores y notas (crear en el lector; listar, editar, borrar, abrir en su posición) | Hecho |
+| Tamaño de letra, interlineado, contraste, modos claro/oscuro/sepia, pantalla completa | Hecho |
+| Guardado automático y recuperación de la posición (capítulo + carácter, no depende del tamaño de letra) | Hecho |
+| Historial de lectura | Hecho |
+
+### Pendiente de la Fase 3 (honesto)
+- **PDF**: lector propio con PDFium (`pdfium-android 1.9.0`, Apache 2.0, API 14+; ABIs armeabi-v7a, arm64-v8a, x86): páginas originales, zoom (doble toque), arrastre, índice del PDF, marcadores, notas, progreso y modos claro/oscuro/sepia. Si un PDF está dañado o con contraseña: botón "Abrir con otro lector" (`BookFileProvider`). **Compila con la cadena alternativa; Gradle y dispositivo sin verificar.**
+- **PDF en modo texto** (adelanto de Fase 5; código completo y compilado, sin probar en dispositivo):
+  - Pantalla "Texto del PDF" (`PdfPrepareActivity`): extrae el texto incrustado con PDFBox-Android 2.0.27 (API 14+; sin BouncyCastle, así que los PDF cifrados no se extraen) y lo guarda por página en SQLite (`page_text`, DbHelper v3).
+  - OCR local con Tesseract (tess-two 9.1.0, API 16+) para páginas sin texto. Los idiomas (spa/eng/por, modelos 3.04.00, ~50 MB) van **incluidos en el APK** (assets/tessdata, descargados por el CI y excluidos de git) y se copian al almacenamiento de la app la primera vez que se usan: sin internet ni celular. Descarga HTTPS o importación de archivo quedan solo como opción de respaldo.
+  - "Texto" en el lector PDF abre el lector de texto con capítulo = página: búsqueda, tamaño de letra, marcadores, notas y progreso. "Original" vuelve a la página PDF.
+  - Pendiente: calidad y velocidad del OCR en tabletas viejas sin medir; sin detección automática de capítulos en PDF (un capítulo por página); Focus y Read Me funcionan sobre este texto (modo «Texto»); sin soporte para tabletas MIPS ni ARM v5.
+- EPUB: solo texto; no muestra imágenes ni formato original.
+- Número de páginas del libro no se guarda (depende del tamaño de letra); sí se guarda el número de capítulos al abrirlo.
+- Detección de prólogos/índices/conclusiones solo por palabras clave en TXT.
+- Corrección manual de capítulos/índice detectados: pendiente.
+- Subrayado/notas sobre texto seleccionado: la nota se ancla a la página actual.
+- Estadísticas (pantalla 22) pendientes (Fase 9).
+
+## FASE 2 (completada)
 
 ## FASE 2: qué existe realmente
 
@@ -16,8 +46,8 @@
 | GitHub Actions (`.github/workflows/android.yml`): pruebas, APK debug, lint, sube APK como artefacto | Escrito; **aún no ejecutado** (requiere subir el proyecto) |
 
 ### Pendiente de la Fase 2 (honesto)
-- Metadatos automáticos de PDF y TXT (solo título por nombre de archivo; páginas y capítulos quedan en blanco).
-- Portadas (el campo existe, no hay extracción ni selector) y botón "Leer" (Fase 3).
+- Metadatos automáticos de TXT (solo título por nombre de archivo). PDF: título, autor, asunto y número de páginas desde el propio archivo (hecho, sin probar con PDF reales).
+- Portadas: **hechas, compiladas, sin probar en dispositivo**: PDF = primera página, EPUB = imagen declarada en el OPF, TXT o si falla = portada generada (azul/dorado/crema con título y autor). Se crean al importar y, para libros anteriores, al mostrarlos. Pendiente: elegir portada manualmente en el editor.
 - Enviar al catálogo administrativo (Fases 6-7).
 - Exportar libros a USB/SD (importar sí está; exportar queda pendiente).
 - Lista de libros sin miniaturas.
@@ -68,10 +98,18 @@
 ## Funciones pendientes (todas las demás)
 
 - Íconos intuitivos por sección (hoy solo texto; hay un ícono de la app).
-- Fases 2 a 10 completas: SQLite, importación, lector, Focus, Read Me, OCR, backend/auth, administración, traducciones, descargas, estudio, exámenes, IA, seguridad.
+- Fases 2 a 10 completas: SQLite, importación, lector, OCR de cámara, backend/auth, administración, traducciones, descargas, estudio, exámenes, IA, seguridad.
 - Importar/exportar por USB/SD/archivos locales (Fase 2 y 8).
 - Compilación Gradle y pruebas en dispositivo.
 
 ## Registro
 
+- Fase 4 codificada (compila; 3 pruebas nuevas de división de oraciones). **Sin probar en dispositivo.**
+  - Focus (`PageView` + `ReaderActivity`): línea resaltada, resto atenuado, letras más gruesas, separación de palabras y líneas, selección tocando la línea, avance/retroceso por líneas (cruza páginas y capítulos), botones de volumen, avance automático con palabras/min, ocultar botones y ajustes guardados (`AppSettings`).
+  - Read Me (`speech/SpeechController`, `SentenceSplitter`): TextToSpeech del dispositivo, reproducir/pausar/continuar/detener, oración anterior/siguiente, velocidad, idioma es/en/pt, motor y voz (voces solo Android 5+), comprobación de motor e idioma con aviso para instalar datos de voz. El resaltado es **por oración** (permitido por la especificación). Guarda la posición en el progreso de lectura. Se pausa al salir de la pantalla; sin servicios en segundo plano.
+  - Limitación: en PDF solo funcionan sobre el modo «Texto» (texto extraído u OCR), no sobre la imagen de la página. «Leer textos traducidos» depende de la Fase 8.
+  - Limitación: si el dispositivo no tiene motor de voz o el idioma, Read Me no puede hablar (se avisa; no se simula).
+
+- Fase 3 (PDF con PDFium añadido): APK ~60 MB (PDFium + Tesseract + idiomas OCR).
+- Fase 3 codificada: compila con la cadena alternativa y 14 pruebas unitarias pasan. Sin probar en dispositivo.
 - Fase 1 hecha. Fase 2 hecha (compila con la cadena alternativa; 8 pruebas unitarias OK). Sin commit ni push (no es repositorio git).

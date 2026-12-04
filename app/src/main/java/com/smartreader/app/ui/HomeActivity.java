@@ -11,6 +11,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.smartreader.app.R;
+import com.smartreader.app.models.LocalUser;
+import com.smartreader.app.models.ReadingProgress;
+import com.smartreader.app.repositories.ReadingRepository;
 
 /** Inicio: cuadricula adaptable (2 a 4 columnas) con acceso a las pantallas. */
 public class HomeActivity extends BaseActivity {
@@ -77,6 +80,23 @@ public class HomeActivity extends BaseActivity {
             intent = new Intent(this, SettingsActivity.class);
         } else if (screen == Screen.PERSONAL_LIBRARY) {
             intent = new Intent(this, PersonalLibraryActivity.class);
+        } else if (screen == Screen.HISTORY) {
+            intent = new Intent(this, HistoryActivity.class);
+        } else if (screen == Screen.NOTES_BOOKMARKS) {
+            intent = new Intent(this, NotesBookmarksActivity.class);
+        } else if (screen == Screen.READER || screen == Screen.CHAPTER_INDEX) {
+            ReadingProgress last = new ReadingRepository(this, LocalUser.ID).lastRead();
+            if (last == null) {
+                toast(R.string.no_book_to_read);
+                intent = new Intent(this, PersonalLibraryActivity.class);
+            } else {
+                intent = new Intent(this, screen == Screen.READER ? ReaderActivity.class
+                        : ChapterIndexActivity.class);
+                intent.putExtra(BookDetailActivity.EXTRA_BOOK_ID, last.bookId);
+                if (screen == Screen.CHAPTER_INDEX) {
+                    intent.putExtra(ChapterIndexActivity.EXTRA_CURRENT, last.chapter);
+                }
+            }
         } else if (screen == Screen.IMPORT_BOOK) {
             intent = new Intent(this, ImportActivity.class);
         } else {

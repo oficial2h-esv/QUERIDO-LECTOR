@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 /** Base SQLite local. Cada cambio de esquema exige subir VERSION y migrar en onUpgrade. */
 public final class DbHelper extends SQLiteOpenHelper {
     public static final String DB_NAME = "smartreader.db";
-    public static final int VERSION = 1;
+    public static final int VERSION = 3;
 
     private static DbHelper instance;
 
@@ -61,10 +61,60 @@ public final class DbHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE UNIQUE INDEX idx_books_owner_hash ON books(owner_id, content_hash)");
         db.execSQL("CREATE INDEX idx_books_category ON books(category_id)");
         db.execSQL("CREATE INDEX idx_categories_owner ON categories(owner_id)");
+        createReadingTables(db);
+        createPageTextTable(db);
+    }
+
+    /** Texto por pagina de PDF (extraido o por OCR). source: TEXT, OCR o NONE (pagina sin texto). */
+    private static void createPageTextTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE page_text ("
+                + "book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,"
+                + "page INTEGER NOT NULL,"
+                + "text TEXT NOT NULL,"
+                + "source TEXT NOT NULL,"
+                + "PRIMARY KEY (book_id, page))");
+    }
+
+    /** Fase 3: progreso de lectura, marcadores y notas. La posicion es (capitulo, desplazamiento de caracteres). */
+    private static void createReadingTables(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE reading_progress ("
+                + "book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,"
+                + "owner_id TEXT NOT NULL,"
+                + "chapter INTEGER NOT NULL,"
+                + "char_offset INTEGER NOT NULL,"
+                + "percent INTEGER NOT NULL,"
+                + "updated_at INTEGER NOT NULL,"
+                + "PRIMARY KEY (book_id, owner_id))");
+        db.execSQL("CREATE TABLE bookmarks ("
+                + "id TEXT PRIMARY KEY,"
+                + "book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,"
+                + "owner_id TEXT NOT NULL,"
+                + "chapter INTEGER NOT NULL,"
+                + "char_offset INTEGER NOT NULL,"
+                + "label TEXT,"
+                + "created_at INTEGER NOT NULL)");
+        db.execSQL("CREATE TABLE notes ("
+                + "id TEXT PRIMARY KEY,"
+                + "book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,"
+                + "owner_id TEXT NOT NULL,"
+                + "chapter INTEGER NOT NULL,"
+                + "char_offset INTEGER NOT NULL,"
+                + "quote TEXT,"
+                + "text TEXT NOT NULL,"
+                + "created_at INTEGER NOT NULL,"
+                + "updated_at INTEGER NOT NULL)");
+        db.execSQL("CREATE INDEX idx_bookmarks_book ON bookmarks(owner_id, book_id)");
+        db.execSQL("CREATE INDEX idx_notes_book ON notes(owner_id, book_id)");
+        db.execSQL("CREATE INDEX idx_progress_updated ON reading_progress(owner_id, updated_at)");
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Version 1: no hay migraciones todavia.
+        if (oldVersion < 2) {
+            createReadingTables(db);
+        }
+        if (oldVersion < 3) {
+            createPageTextTable(db);
+        }
     }
 }

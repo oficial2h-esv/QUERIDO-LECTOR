@@ -5,6 +5,7 @@ import android.content.Context;
 import com.smartreader.app.R;
 import com.smartreader.app.models.Book;
 import com.smartreader.app.models.LocalUser;
+import com.smartreader.app.reader.PdfBook;
 import com.smartreader.app.repositories.BookRepository;
 import com.smartreader.app.security.FileValidator;
 
@@ -128,10 +129,14 @@ public class BookImporter {
                     // metadatos opcionales: se conserva el titulo del nombre de archivo
                 }
             }
+            if (Book.FORMAT_PDF.equals(format)) {
+                readPdfInfo(dest, b);
+            }
             if (!books.insert(b)) {
                 throw new IOException("No se pudo guardar el libro");
             }
             done = true;
+            CoverGenerator.ensureCover(context, books, b);
             return b;
         } catch (NoSuchAlgorithmException e) {
             throw new IOException(e.getMessage());
@@ -141,6 +146,36 @@ public class BookImporter {
                 dest.delete();
             }
         }
+    }
+
+    /** Numero de paginas, titulo y autor del PDF cuando el archivo los declara. */
+    private void readPdfInfo(File file, Book b) {
+        PdfBook pdf = null;
+        try {
+            pdf = PdfBook.open(context, file);
+            b.pageCount = pdf.pageCount();
+            String[] meta = pdf.meta();
+            if (meta[0] != null && meta[0].trim().length() > 1) {
+                b.title = limit(meta[0]);
+            }
+            if (meta[1] != null && meta[1].trim().length() > 0) {
+                b.author = limit(meta[1]);
+            }
+            if (meta[2] != null && meta[2].trim().length() > 0) {
+                b.description = limit(meta[2]);
+            }
+        } catch (Throwable ignored) {
+            // metadatos opcionales: se conserva el titulo del nombre de archivo
+        } finally {
+            if (pdf != null) {
+                pdf.close();
+            }
+        }
+    }
+
+    private static String limit(String s) {
+        String t = s.trim();
+        return t.length() > 300 ? t.substring(0, 300) : t;
     }
 
     private static String toHex(byte[] bytes) {

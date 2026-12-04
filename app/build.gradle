@@ -11,7 +11,11 @@ android {
         minSdk 17
         targetSdk 35
         versionCode 1
-        versionName '0.1.0-fase1'
+        versionName '0.3.0-fase3'
+        // Motor PDF nativo: se incluyen solo las ABI de tabletas (ARM 32/64 bits y x86).
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86'
+        }
     }
 
     buildTypes {
@@ -37,5 +41,16 @@ android {
 // (Activity, SharedPreferences, SQLite) para garantizar compatibilidad con API 17.
 // Ver DEVELOPMENT_PROGRESS.md, "Compatibilidad de dependencias".
 dependencies {
+    // FASE 3: PDFium (Apache 2.0, minSdk 14). Renderiza las paginas originales del PDF en API 17.
+    // Se excluye support-v4 porque el motor no lo usa.
+    implementation('com.github.barteksc:pdfium-android:1.9.0') {
+        exclude group: 'com.android.support'
+    }
+    // Texto incrustado de PDF (API 14+). Sin BouncyCastle: los PDF cifrados no se podran extraer.
+    implementation('com.tom-roush:pdfbox-android:2.0.27.0') {
+        exclude group: 'org.bouncycastle'
+    }
+    // OCR local con Tesseract 3.05 (API 16+).
+    implementation 'com.rmtheis:tess-two:9.1.0'
     testImplementation 'junit:junit:4.13.2'
 }

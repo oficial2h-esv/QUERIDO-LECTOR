@@ -6,8 +6,9 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="18" />
 
-    <!-- Offline-first: la Fase 1 no declara INTERNET ni servicios en segundo plano.
-         El permiso se anadira en la fase de red, siempre con HTTPS. -->
+    <!-- Offline-first: INTERNET solo se usa para descargar idiomas de OCR cuando el usuario lo autoriza
+         (HTTPS con validacion TLS normal). No hay servicios en segundo plano. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="false"
@@ -33,6 +34,17 @@
         <activity android:name=".ui.ImportActivity" android:exported="false" />
         <activity android:name=".ui.FileBrowserActivity" android:exported="false" />
         <activity android:name=".ui.BookDetailActivity" android:exported="false" />
+        <provider
+            android:name=".library.BookFileProvider"
+            android:authorities="com.smartreader.app.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <activity android:name=".ui.ReaderActivity" android:exported="false" />
+        <activity android:name=".ui.PdfReaderActivity" android:exported="false" />
+        <activity android:name=".ui.PdfPrepareActivity" android:exported="false" />
+        <activity android:name=".ui.ChapterIndexActivity" android:exported="false" />
+        <activity android:name=".ui.HistoryActivity" android:exported="false" />
+        <activity android:name=".ui.NotesBookmarksActivity" android:exported="false" />
         <activity android:name=".ui.BookEditorActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
     </application>

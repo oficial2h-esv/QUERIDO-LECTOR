@@ -41,6 +41,78 @@ final class EpubMetadata {
         }
     }
 
+    private static final int MAX_COVER_BYTES = 6 * 1024 * 1024;
+
+    /** Bytes de la imagen de portada declarada en el OPF (EPUB 2 y 3), o null. */
+    static byte[] coverImage(File epub) throws IOException, XmlPullParserException {
+        ZipFile zip = new ZipFile(epub);
+        try {
+            ZipEntry container = zip.getEntry("META-INF/container.xml");
+            if (container == null) {
+                return null;
+            }
+            String opfPath = rootFilePath(readLimited(zip.getInputStream(container)));
+            ZipEntry opf = opfPath == null ? null : zip.getEntry(opfPath);
+            if (opf == null) {
+                return null;
+            }
+            XmlPullParser p = Xml.newPullParser();
+            p.setInput(new ByteArrayInputStream(readLimited(zip.getInputStream(opf))), null);
+            String coverId = null;
+            String coverHref = null;
+            java.util.Map<String, String> hrefById = new java.util.HashMap<String, String>();
+            for (int ev = p.getEventType(); ev != XmlPullParser.END_DOCUMENT; ev = p.next()) {
+                if (ev != XmlPullParser.START_TAG) {
+                    continue;
+                }
+                String name = local(p.getName());
+                if ("meta".equals(name) && "cover".equals(p.getAttributeValue(null, "name"))) {
+                    coverId = p.getAttributeValue(null, "content");
+                } else if ("item".equals(name)) {
+                    String id = p.getAttributeValue(null, "id");
+                    String href = p.getAttributeValue(null, "href");
+                    String props = p.getAttributeValue(null, "properties");
+                    if (id != null && href != null) {
+                        hrefById.put(id, href);
+                    }
+                    if (href != null && props != null && props.contains("cover-image")) {
+                        coverHref = href;
+                    }
+                }
+            }
+            if (coverHref == null && coverId != null) {
+                coverHref = hrefById.get(coverId);
+            }
+            if (coverHref == null) {
+                return null;
+            }
+            int slash = opfPath.lastIndexOf('/');
+            String base = slash >= 0 ? opfPath.substring(0, slash + 1) : "";
+            String path = java.net.URLDecoder.decode(coverHref, "UTF-8");
+            ZipEntry img = zip.getEntry(base + path);
+            if (img == null || img.getSize() > MAX_COVER_BYTES) {
+                return null;
+            }
+            InputStream in = zip.getInputStream(img);
+            try {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    out.write(buf, 0, n);
+                    if (out.size() > MAX_COVER_BYTES) {
+                        return null;
+                    }
+                }
+                return out.toByteArray();
+            } finally {
+                in.close();
+            }
+        } finally {
+            zip.close();
+        }
+    }
+
     private static String rootFilePath(byte[] xml) throws XmlPullParserException, IOException {
         XmlPullParser p = Xml.newPullParser();
         p.setInput(new ByteArrayInputStream(xml), null);

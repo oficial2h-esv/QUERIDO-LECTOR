@@ -22,6 +22,10 @@ import java.util.List;
 /** Explorador de archivos minimo para Android 4.2 (sin selector del sistema). Devuelve la ruta elegida. */
 public class FileBrowserActivity extends BaseActivity {
     public static final String EXTRA_PATH = "path";
+    /** Muestra solo archivos de idioma de OCR (.traineddata) en lugar de libros. */
+    public static final String EXTRA_TRAINEDDATA = "traineddata";
+
+    private boolean trainedData;
 
     private File current;
     private TextView pathView;
@@ -32,7 +36,8 @@ public class FileBrowserActivity extends BaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_file_browser);
-        setupHeader(R.string.screen_import_book, true);
+        trainedData = getIntent().getBooleanExtra(EXTRA_TRAINEDDATA, false);
+        setupHeader(trainedData ? R.string.ocr_languages : R.string.screen_import_book, true);
         pathView = (TextView) findViewById(R.id.browser_path);
         list = (ListView) findViewById(R.id.browser_list);
         findViewById(R.id.browser_up).setOnClickListener(new View.OnClickListener() {
@@ -69,7 +74,9 @@ public class FileBrowserActivity extends BaseActivity {
         if (children != null) {
             for (File f : children) {
                 if (!f.getName().startsWith(".")
-                        && (f.isDirectory() || FileValidator.formatFromName(f.getName()) != null)) {
+                        && (f.isDirectory() || (trainedData
+                        ? f.getName().endsWith(".traineddata")
+                        : FileValidator.formatFromName(f.getName()) != null))) {
                     entries.add(f);
                 }
             }

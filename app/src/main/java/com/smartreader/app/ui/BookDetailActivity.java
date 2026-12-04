@@ -8,6 +8,7 @@ import android.text.format.DateFormat;
 import android.text.format.Formatter;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -47,7 +48,31 @@ public class BookDetailActivity extends BaseActivity {
             return;
         }
         container.removeAllViews();
+        ImageView cover = new ImageView(this);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(170), dp(240));
+        clp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        clp.bottomMargin = dp(12);
+        cover.setLayoutParams(clp);
+        cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        container.addView(cover);
+        CoverLoader.load(this, b, cover);
         addTitle(b.title);
+        container.addView(wideButton(R.string.read_book, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent i = new Intent(BookDetailActivity.this, ReaderActivity.class);
+                i.putExtra(EXTRA_BOOK_ID, b.id);
+                startActivity(i);
+            }
+        }));
+        container.addView(wideButton(R.string.book_notes, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent i = new Intent(BookDetailActivity.this, NotesBookmarksActivity.class);
+                i.putExtra(EXTRA_BOOK_ID, b.id);
+                startActivity(i);
+            }
+        }));
         addRow(R.string.field_subtitle, b.subtitle);
         addRow(R.string.field_author, b.author);
         addRow(R.string.field_author_bio, b.authorBio);
@@ -114,6 +139,18 @@ public class BookDetailActivity extends BaseActivity {
         btn.setTextSize(18);
         btn.setOnClickListener(l);
         btn.setLayoutParams(new LinearLayout.LayoutParams(0, dp(60), 1f));
+        return btn;
+    }
+
+    private Button wideButton(int textRes, View.OnClickListener l) {
+        Button btn = new Button(this);
+        btn.setText(textRes);
+        btn.setTextSize(18);
+        btn.setOnClickListener(l);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(60));
+        lp.bottomMargin = dp(8);
+        btn.setLayoutParams(lp);
         return btn;
     }
 
