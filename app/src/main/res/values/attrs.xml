@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="srBackground" format="color" />
+    <attr name="srSurface" format="color" />
+    <attr name="srAccent" format="color" />
+    <attr name="srTextPrimary" format="color" />
+    <attr name="srTextSecondary" format="color" />
+</resources>

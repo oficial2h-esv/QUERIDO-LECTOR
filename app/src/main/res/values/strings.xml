@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Querido Lector</string>
+    <string name="tagline">Lectura, concentración y estudio inteligente</string>
+    <string name="home_subtitle">Funciona sin conexión. No necesitas cuenta.</string>
+    <string name="back">Volver</string>
+    <string name="status_pending">Pendiente · Fase %1$d</string>
+    <string name="screen_pending_msg">Esta pantalla todavía no está implementada. Está planificada para la Fase %1$d del desarrollo.</string>
+    <string name="settings_theme">Tema</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_sepia">Sepia</string>
+    <string name="settings_language">Idioma</string>
+    <string name="lang_system">Idioma del dispositivo</string>
+    <string name="lang_es" translatable="false">Español</string>
+    <string name="lang_en" translatable="false">English</string>
+    <string name="lang_pt" translatable="false">Português</string>
+
+    <string name="screen_splash">Pantalla de inicio</string>
+    <string name="screen_login">Iniciar sesión</string>
+    <string name="screen_register">Registro</string>
+    <string name="screen_password_recovery">Recuperar contraseña</string>
+    <string name="screen_home">Inicio</string>
+    <string name="screen_personal_library">Biblioteca personal</string>
+    <string name="screen_public_library">Biblioteca pública</string>
+    <string name="screen_admin_library">Biblioteca administrativa</string>
+    <string name="screen_import_book">Importar libro</string>
+    <string name="screen_scan_book">Escanear libro</string>
+    <string name="screen_book_detail">Ficha del libro</string>
+    <string name="screen_book_editor">Editor de información</string>
+    <string name="screen_reader">Lector</string>
+    <string name="screen_chapter_index">Índice de capítulos</string>
+    <string name="screen_focus" translatable="false">Focus</string>
+    <string name="screen_read_me" translatable="false">Read Me</string>
+    <string name="screen_study">Modo Estudio</string>
+    <string name="screen_exams">Exámenes</string>
+    <string name="screen_pending_exams">Exámenes pendientes</string>
+    <string name="screen_results">Resultados</string>
+    <string name="screen_history">Historial</string>
+    <string name="screen_statistics">Estadísticas</string>
+    <string name="screen_translator">Traductor</string>
+    <string name="screen_downloads">Centro de descargas</string>
+    <string name="screen_notes_bookmarks">Notas y marcadores</string>
+    <string name="screen_profile">Perfil</string>
+    <string name="screen_settings">Ajustes</string>
+    <string name="screen_admin_users">Administración de usuarios</string>
+    <string name="screen_admin_categories">Administración de categorías</string>
+    <string name="screen_admin_publications">Administración de publicaciones</string>
+    <string name="cancel">Cancelar</string>
+    <string name="save">Guardar</string>
+    <string name="delete">Eliminar</string>
+    <string name="edit">Editar</string>
+    <string name="saved">Guardado</string>
+    <string name="unknown">—</string>
+    <string name="lib_empty">Tu biblioteca está vacía. Toca «Agregar libro».</string>
+    <string name="lib_add">Agregar libro</string>
+    <string name="lib_all_categories">Todas las categorías</string>
+    <string name="lib_uncategorized">Sin categoría</string>
+    <string name="lib_new_category">Nueva categoría</string>
+    <string name="lib_delete_category">Eliminar categoría</string>
+    <string name="lib_delete_category_confirm">¿Eliminar esta categoría? Los libros no se borran; quedan sin categoría.</string>
+    <string name="lib_category_name">Nombre de la categoría</string>
+    <string name="lib_no_parent">Sin categoría superior</string>
+    <string name="import_supported">Formatos admitidos: PDF, EPUB y TXT.\nSe copian a la memoria privada de la app.</string>
+    <string name="import_pick">Elegir archivo</string>
+    <string name="import_working">Importando…</string>
+    <string name="import_ok">Libro importado: %1$s</string>
+    <string name="import_duplicate">Este libro ya está en tu biblioteca.</string>
+    <string name="import_invalid">El archivo no es válido o está dañado.</string>
+    <string name="import_unsupported">Formato no admitido. Usa PDF, EPUB o TXT.</string>
+    <string name="import_too_large">El archivo es demasiado grande (máximo 300 MB).</string>
+    <string name="import_no_space">No hay espacio suficiente en el dispositivo.</string>
+    <string name="import_error">No se pudo importar el archivo.</string>
+    <string name="browser_up">Subir</string>
+    <string name="browser_empty">No hay libros ni carpetas aquí.</string>
+    <string name="field_title">Título</string>
+    <string name="field_subtitle">Subtítulo</string>
+    <string name="field_author">Autor</string>
+    <string name="field_author_bio">Biografía del autor</string>
+    <string name="field_description">Descripción</string>
+    <string name="field_synopsis">Sinopsis</string>
+    <string name="field_category">Categoría</string>
+    <string name="field_year">Año de publicación</string>
+    <string name="field_original_language">Idioma original</string>
+    <string name="field_available_languages">Idiomas disponibles</string>
+    <string name="field_pages">Número de páginas</string>
+    <string name="field_chapters">Número de capítulos</string>
+    <string name="field_format">Formato</string>
+    <string name="field_size">Tamaño del archivo</string>
+    <string name="field_status">Estado de publicación</string>
+    <string name="field_added_by">Agregado por</string>
+    <string name="field_created">Fecha de creación</string>
+    <string name="status_private">Privado</string>
+    <string name="added_by_local">Tú (este dispositivo)</string>
+    <string name="delete_confirm">¿Eliminar «%1$s» de tu biblioteca? También se borra el archivo.</string>
+    <string name="title_required">El título es obligatorio</string>
+</resources>

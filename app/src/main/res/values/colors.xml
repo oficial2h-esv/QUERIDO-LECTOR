@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="navy">#0B1F3A</color>
+    <color name="navy_surface">#12284A</color>
+    <color name="navy_dark">#0A1628</color>
+    <color name="gold">#D4AF37</color>
+    <color name="gold_dark">#8F6F10</color>
+    <color name="cream">#F5EFE0</color>
+    <color name="cream_surface">#FBF7EC</color>
+    <color name="cream_muted">#B8B09A</color>
+    <color name="sepia_bg">#F4ECD8</color>
+    <color name="sepia_surface">#E9DDBF</color>
+    <color name="sepia_text">#433422</color>
+    <color name="sepia_muted">#6B5A44</color>
+    <color name="navy_muted">#4A5A75</color>
+</resources>

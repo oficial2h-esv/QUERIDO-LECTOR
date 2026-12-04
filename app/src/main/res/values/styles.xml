@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Holo existe desde API 11; NoActionBar desde API 13. Todo compatible con API 17. -->
+    <style name="Theme.SmartReader.Dark" parent="android:Theme.Holo.NoActionBar">
+        <item name="android:windowBackground">@color/navy_dark</item>
+        <item name="android:textColorPrimary">@color/cream</item>
+        <item name="android:textColor">@color/cream</item>
+        <item name="srBackground">@color/navy_dark</item>
+        <item name="srSurface">@color/navy_surface</item>
+        <item name="srAccent">@color/gold</item>
+        <item name="srTextPrimary">@color/cream</item>
+        <item name="srTextSecondary">@color/cream_muted</item>
+    </style>
+
+    <style name="Theme.SmartReader.Light" parent="android:Theme.Holo.Light.NoActionBar">
+        <item name="android:windowBackground">@color/cream</item>
+        <item name="android:textColorPrimary">@color/navy</item>
+        <item name="android:textColor">@color/navy</item>
+        <item name="srBackground">@color/cream</item>
+        <item name="srSurface">@color/cream_surface</item>
+        <item name="srAccent">@color/gold_dark</item>
+        <item name="srTextPrimary">@color/navy</item>
+        <item name="srTextSecondary">@color/navy_muted</item>
+    </style>
+
+    <style name="Theme.SmartReader.Sepia" parent="android:Theme.Holo.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sepia_bg</item>
+        <item name="android:textColorPrimary">@color/sepia_text</item>
+        <item name="android:textColor">@color/sepia_text</item>
+        <item name="srBackground">@color/sepia_bg</item>
+        <item name="srSurface">@color/sepia_surface</item>
+        <item name="srAccent">@color/gold_dark</item>
+        <item name="srTextPrimary">@color/sepia_text</item>
+        <item name="srTextSecondary">@color/sepia_muted</item>
+    </style>
+
+    <style name="Theme.SmartReader.Splash" parent="Theme.SmartReader.Dark">
+        <item name="android:windowBackground">@color/navy</item>
+    </style>
+
+    <style name="SrHeaderTitle">
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/gold</item>
+    </style>
+</resources>
