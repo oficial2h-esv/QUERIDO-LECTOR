@@ -70,6 +70,8 @@ public final class FigureStore {
             return null;
         } catch (RuntimeException e) {
             return null;
+        } catch (LinkageError e) {
+            return null;
         } catch (OutOfMemoryError e) {
             return null;
         }

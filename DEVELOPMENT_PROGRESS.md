@@ -127,3 +127,6 @@
 
 ## v1.0.6
 - PDF: fotos a pantalla completa (con su pie) cuando la imagen ocupa la pagina; las demas se muestran arriba o abajo segun su posicion original.
+
+## v1.0.7
+- Corrige "Failed resolution of ArrayMap" al abrir libros: PDFium necesita support-compat (antes excluido). Las fotos ya no pueden impedir abrir un libro.
