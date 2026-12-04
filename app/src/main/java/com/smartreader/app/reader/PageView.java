@@ -51,7 +51,7 @@ public class PageView extends View {
     private boolean narrating;
     private int narrDim = 0x66000000;
     private int narrMid = 0xAA000000;
-    private int narrWordBg = 0x55FFE082;
+    private int narrGold = 0xFFFFB300;
     private int narrSentStart = -1;
     private int narrSentEnd = -1;
     private int narrWordStart = -1;
@@ -237,17 +237,17 @@ public class PageView extends View {
         layoutDirty = true;
     }
 
-    /** Colores de la narracion: resto del texto atenuado, resto de la oracion, y fondo de la palabra actual. */
-    public void setNarrationStyle(int dim, int mid, int wordBackground) {
+    /** Colores de la narracion: resto del texto atenuado, letras pendientes y letras ya narradas (dorado). */
+    public void setNarrationStyle(int dim, int mid, int gold) {
         narrDim = dim;
         narrMid = mid;
-        narrWordBg = wordBackground;
+        narrGold = gold;
         applyNarration();
     }
 
     /**
-     * Ilumina la oracion activa y, dentro de ella, las palabras ya dichas y la palabra actual.
-     * sentenceStart &lt; 0 apaga el efecto. wordStart &lt; 0 = aun no se dijo ninguna palabra.
+     * Karaoke: la oracion activa queda atenuada y sus letras hasta {@code wordEnd} (ya narradas) en dorado.
+     * sentenceStart &lt; 0 apaga el efecto. wordEnd &lt;= sentenceStart = aun no se dijo ninguna letra.
      */
     public void setNarration(int sentenceStart, int sentenceEnd, int wordStart, int wordEnd) {
         narrSentStart = sentenceStart;
@@ -271,16 +271,12 @@ public class PageView extends View {
         if (narrating) {
             focusOffset = -1;
             ForegroundColorSpan unread = new ForegroundColorSpan(narrMid);
-            ForegroundColorSpan read = new ForegroundColorSpan(textColor);
-            BackgroundColorSpan word = new BackgroundColorSpan(narrWordBg);
+            ForegroundColorSpan read = new ForegroundColorSpan(narrGold);
             text.setSpan(unread, narrSentStart, narrSentEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
             if (narrWordEnd > narrSentStart && narrWordEnd <= narrSentEnd) {
                 text.setSpan(read, narrSentStart, narrWordEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
-            if (narrWordStart >= narrSentStart && narrWordEnd > narrWordStart && narrWordEnd <= narrSentEnd) {
-                text.setSpan(word, narrWordStart, narrWordEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-            narrationSpans = new Object[]{unread, read, word};
+            narrationSpans = new Object[]{unread, read};
         }
         invalidate();
     }

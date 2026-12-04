@@ -130,71 +130,38 @@ final class VoiceSettingsDialog {
         }
         box.addView(genderSp);
 
-        // voz
+        // voz: lista con muestra antes de elegir
         box.addView(label(dc, activity.getString(R.string.speech_voice)));
-        final Spinner voiceSp = new Spinner(dc);
-        box.addView(voiceSp);
-        final List<VoiceOption> shown = new ArrayList<VoiceOption>();
+        final Button voiceBtn = new Button(dc);
+        voiceBtn.setText(voiceTitle(activity, settings));
+        voiceBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pickVoice(activity, speech, settings, voiceBtn);
+            }
+        });
+        box.addView(voiceBtn);
         final Runnable refresh = new Runnable() {
             @Override
             public void run() {
-                shown.clear();
-                List<String> names = new ArrayList<String>();
-                names.add(activity.getString(R.string.speech_voice_default));
-                int wanted = "female".equals(settings.getSpeechGender()) ? VoiceOption.GENDER_FEMALE
-                        : "male".equals(settings.getSpeechGender()) ? VoiceOption.GENDER_MALE
-                        : VoiceOption.GENDER_UNKNOWN;
-                int sel = 0;
-                for (VoiceOption v : speech.voiceOptions()) {
-                    if (wanted != VoiceOption.GENDER_UNKNOWN && !v.matchesGender(wanted)) {
-                        continue;
-                    }
-                    shown.add(v);
-                    String tag = v.isNatural() ? " ★" : "";
-                    tag += v.downloadable ? " ⬇" : "";
-                    names.add(v.name + " [" + v.locale + "]" + tag);
-                    if (v.name.equals(settings.getSpeechVoice())) {
-                        sel = shown.size();
-                    }
-                }
-                voiceSp.setAdapter(new ArrayAdapter<String>(dc,
-                        android.R.layout.simple_spinner_dropdown_item, names));
-                voiceSp.setSelection(sel);
+                voiceBtn.setText(voiceTitle(activity, settings));
             }
         };
-        refresh.run();
-        final boolean[] ready = {false};
-        voiceSp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                if (!ready[0]) {
-                    ready[0] = true;
-                    return;
-                }
-                if (pos == 0) {
-                    settings.setSpeechVoice("");
-                    speech.setVoice("");
-                } else if (pos - 1 < shown.size()) {
-                    VoiceOption o = shown.get(pos - 1);
-                    if (o.downloadable) {
-                        try {
-                            activity.startActivity(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));
-                        } catch (RuntimeException ignored) {
-                            // sin instalador de voces
-                        }
-                    }
-                    settings.setSpeechVoice(o.name);
-                    speech.setVoice(o.name);
-                }
-                if (onChanged != null) {
-                    onChanged.run();
-                }
-            }
 
+        Button narrator = new Button(dc);
+        narrator.setText(R.string.voice_narrator);
+        narrator.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onNothingSelected(AdapterView<?> p) {
+            public void onClick(View v) {
+                applyNarrator(activity, speech, settings, bookTag, onChanged);
             }
         });
+        box.addView(narrator);
+        TextView narratorHint = new TextView(dc);
+        narratorHint.setText(R.string.voice_narrator_hint);
+        narratorHint.setTextSize(12);
+        box.addView(narratorHint);
+
         final boolean[] langReady = {false};
         langSp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
@@ -205,7 +172,6 @@ final class VoiceSettingsDialog {
                 }
                 settings.setSpeechLanguage(tags.get(pos));
                 settings.setSpeechVoice("");
-                ready[0] = false;
                 speech.setLanguage(tags.get(pos).length() == 0 ? bookTag : tags.get(pos));
                 refresh.run();
                 if (onChanged != null) {
@@ -226,7 +192,6 @@ final class VoiceSettingsDialog {
                     return;
                 }
                 settings.setSpeechGender(genders[pos]);
-                ready[0] = false;
                 refresh.run();
             }
 
@@ -289,6 +254,171 @@ final class VoiceSettingsDialog {
                         }
                     }
                 }).show();
+    }
+
+    private static String voiceTitle(Context c, AppSettings s) {
+        return s.getSpeechVoice().length() == 0 ? c.getString(R.string.speech_voice_default) : s.getSpeechVoice();
+    }
+
+    private static int wantedGender(AppSettings s) {
+        return "female".equals(s.getSpeechGender()) ? VoiceOption.GENDER_FEMALE
+                : "male".equals(s.getSpeechGender()) ? VoiceOption.GENDER_MALE : VoiceOption.GENDER_UNKNOWN;
+    }
+
+    private static List<VoiceOption> filtered(SpeechController speech, AppSettings s) {
+        List<VoiceOption> out = new ArrayList<VoiceOption>();
+        int wanted = wantedGender(s);
+        for (VoiceOption v : speech.voiceOptions()) {
+            if (wanted == VoiceOption.GENDER_UNKNOWN || v.matchesGender(wanted)) {
+                out.add(v);
+            }
+        }
+        return out;
+    }
+
+    /** Cada toque en la lista reproduce una muestra de esa voz; solo «Usar» la guarda. */
+    private static void pickVoice(final Activity activity, final SpeechController speech, final AppSettings settings,
+                                  final Button button) {
+        final List<VoiceOption> list = filtered(speech, settings);
+        if (list.isEmpty()) {
+            android.widget.Toast.makeText(activity, R.string.voice_none, android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        String[] names = new String[list.size() + 1];
+        names[0] = activity.getString(R.string.speech_voice_default);
+        int checked = 0;
+        for (int i = 0; i < list.size(); i++) {
+            VoiceOption v = list.get(i);
+            names[i + 1] = v.name + " [" + v.locale + "]" + (v.isNatural() ? " ★" : " (" +
+                    activity.getString(R.string.voice_standard) + ")") + (v.downloadable ? " ⬇" : "");
+            if (v.name.equals(settings.getSpeechVoice())) {
+                checked = i + 1;
+            }
+        }
+        final int[] sel = {checked};
+        final String previous = settings.getSpeechVoice();
+        final String tag = settings.getSpeechLanguage();
+        AlertDialog d = new AlertDialog.Builder(activity).setTitle(R.string.voice_pick_title)
+                .setSingleChoiceItems(names, checked, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dlg, int which) {
+                        sel[0] = which;
+                        if (which > 0 && list.get(which - 1).downloadable) {
+                            android.widget.Toast.makeText(activity, R.string.voice_download_hint,
+                                    android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                        speech.setVoice(which == 0 ? "" : list.get(which - 1).name);
+                        String t = tag.length() == 0 ? speech.getLanguage() : tag;
+                        speech.speakSample(sampleFor(activity, t));
+                    }
+                })
+                .setPositiveButton(R.string.voice_use, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dlg, int which) {
+                        VoiceOption o = sel[0] == 0 ? null : list.get(sel[0] - 1);
+                        settings.setSpeechVoice(o == null ? "" : o.name);
+                        speech.setVoice(o == null ? "" : o.name);
+                        if (o != null && o.downloadable) {
+                            installData(activity);
+                        }
+                        button.setText(voiceTitle(activity, settings));
+                    }
+                })
+                .setNegativeButton(R.string.cancel, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dlg, int which) {
+                        speech.setVoice(previous);
+                    }
+                }).create();
+        d.setOnCancelListener(new DialogInterface.OnCancelListener() {
+            @Override
+            public void onCancel(DialogInterface dlg) {
+                speech.setVoice(previous);
+            }
+        });
+        d.show();
+    }
+
+    private static void installData(Activity a) {
+        try {
+            a.startActivity(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));
+        } catch (RuntimeException e) {
+            try {
+                a.startActivity(new Intent("com.android.settings.TTS_SETTINGS"));
+            } catch (RuntimeException ignored) {
+                android.widget.Toast.makeText(a, R.string.speech_failed, android.widget.Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    /** Motores con voces neuronales conocidas; los demas (eSpeak, Pico...) suenan roboticos. */
+    private static boolean knownNatural(String pkg) {
+        return pkg.startsWith("com.google.android.tts") || pkg.startsWith("com.samsung.SMT")
+                || pkg.startsWith("com.acapelagroup") || pkg.startsWith("com.cereproc")
+                || pkg.startsWith("com.ivona") || pkg.startsWith("com.nuance") || pkg.startsWith("com.rhvoice");
+    }
+
+    /**
+     * Perfil «Narrador literario»: voz mas grave y pausada, pausas largas y, si el motor lo permite, la
+     * mejor voz natural del genero elegido. Si solo hay voces roboticas lo dice y ayuda a buscar un motor natural.
+     */
+    private static void applyNarrator(final Activity activity, final SpeechController speech,
+                                      final AppSettings settings, final String bookTag, final Runnable onChanged) {
+        settings.setSpeechRate(90);
+        settings.setSpeechPitch(88);
+        settings.setSpeechPause(135);
+        VoiceOption best = null;
+        for (VoiceOption v : filtered(speech, settings)) {
+            if (v.isNatural() && (best == null || v.score() > best.score())) {
+                best = v;
+            }
+        }
+        if (best != null) {
+            settings.setSpeechVoice(best.name);
+            apply(speech, settings);
+            android.widget.Toast.makeText(activity, activity.getString(R.string.voice_narrator_ok, best.name),
+                    android.widget.Toast.LENGTH_LONG).show();
+            if (onChanged != null) {
+                onChanged.run();
+            }
+            return;
+        }
+        apply(speech, settings);
+        String installedNatural = null;
+        String label = "";
+        for (TextToSpeech.EngineInfo e : speech.engines()) {
+            if (knownNatural(e.name) && !e.name.equals(speech.currentEngine())) {
+                installedNatural = e.name;
+                label = e.label;
+            }
+        }
+        AlertDialog.Builder b = new AlertDialog.Builder(activity).setTitle(R.string.voice_narrator)
+                .setMessage(R.string.voice_no_natural).setNegativeButton(R.string.close, null);
+        if (installedNatural != null) {
+            final String pkg = installedNatural;
+            b.setPositiveButton(activity.getString(R.string.voice_use_engine, label),
+                    new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int w) {
+                            settings.setSpeechEngine(pkg);
+                            settings.setSpeechVoice("");
+                            speech.init(pkg);
+                        }
+                    });
+        } else {
+            b.setPositiveButton(R.string.voice_find_engine, new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface d, int w) {
+                    try {
+                        activity.startActivity(new Intent(Intent.ACTION_VIEW,
+                                android.net.Uri.parse("market://details?id=com.google.android.tts")));
+                    } catch (RuntimeException e) {
+                        installData(activity);
+                    }
+                }
+            });
+        }
+        b.show();
     }
 
     private interface SeekSink {

@@ -72,6 +72,13 @@ public class PdfPrepareActivity extends BaseActivity {
         ocr = (Button) findViewById(R.id.prep_ocr);
         langs = (Button) findViewById(R.id.prep_langs);
         read = (Button) findViewById(R.id.prep_read);
+        findViewById(R.id.prep_compare).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(PdfPrepareActivity.this, PageCompareActivity.class)
+                        .putExtra(BookDetailActivity.EXTRA_BOOK_ID, book.id));
+            }
+        });
         rescan = (Button) findViewById(R.id.prep_rescan);
         rescan.setOnClickListener(new View.OnClickListener() {
             @Override

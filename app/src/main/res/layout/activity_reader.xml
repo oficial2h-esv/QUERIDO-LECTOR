@@ -102,6 +102,12 @@
                 style="@style/SrReaderButton"
                 android:text="@string/pdf_original"
                 android:visibility="gone" />
+
+            <Button
+                android:id="@+id/reader_btn_compare"
+                style="@style/SrReaderButton"
+                android:text="@string/compare_btn"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 
@@ -152,6 +158,11 @@
             android:id="@+id/focus_auto"
             style="@style/SrReaderButton"
             android:text="@string/focus_auto_start" />
+
+        <Button
+            android:id="@+id/focus_speak"
+            style="@style/SrReaderButton"
+            android:text="@string/speech_button" />
 
         <Button
             android:id="@+id/focus_settings"

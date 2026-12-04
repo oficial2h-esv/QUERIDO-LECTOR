@@ -26,6 +26,10 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 import com.smartreader.app.R;
+import com.smartreader.app.reader.Chapter;
+import com.smartreader.app.repositories.TranslationRepository;
+import com.smartreader.app.translation.LanguageDetector;
+import com.smartreader.app.translation.OnlineTranslator;
 import com.smartreader.app.models.Book;
 import com.smartreader.app.models.Bookmark;
 import com.smartreader.app.models.LocalUser;
@@ -86,6 +90,27 @@ public class ReaderActivity extends BaseActivity {
     private boolean speechOn;
     private SpeechController speech;
 
+    // ---- traduccion: el motor de voz solo recibe texto del idioma elegido ----
+    private TranslationRepository translations;
+    private String viewText = "";
+    private String viewSpans = "";
+    private boolean translatedView;
+    private String viewLang = "";
+    private String sourceLang;
+    private String ttsLang = "es";
+    private boolean keepOriginal;
+    private boolean autoPlayNext;
+    private OnlineTranslator activeTranslator;
+    private android.app.ProgressDialog translateDialog;
+
+    // ---- karaoke letra por letra ----
+    private final Handler karaoke = new Handler();
+    private int kWordStart = -1;
+    private int kWordEnd = -1;
+    private int kLast = -1;
+    private long kStart;
+    private long kDuration;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -94,6 +119,7 @@ public class ReaderActivity extends BaseActivity {
         settings = AppSettings.get(this);
         books = new BookRepository(this, LocalUser.ID);
         reading = new ReadingRepository(this, LocalUser.ID);
+        translations = new TranslationRepository(this);
 
         pageView = (PageView) findViewById(R.id.reader_page);
         message = (TextView) findViewById(R.id.reader_message);
@@ -169,6 +195,22 @@ public class ReaderActivity extends BaseActivity {
                         .putExtra(BookDetailActivity.EXTRA_BOOK_ID, book.id)
                         .putExtra(EXTRA_CHAPTER, chapter));
                 finish();
+            }
+        }));
+        View compare = findViewById(R.id.reader_btn_compare);
+        compare.setVisibility(Book.FORMAT_PDF.equals(book.format) ? View.VISIBLE : View.GONE);
+        compare.setOnClickListener(click(new Runnable() {
+            @Override
+            public void run() {
+                startActivity(new Intent(ReaderActivity.this, PageCompareActivity.class)
+                        .putExtra(BookDetailActivity.EXTRA_BOOK_ID, book.id)
+                        .putExtra(PageCompareActivity.EXTRA_PAGE, chapter));
+            }
+        }));
+        findViewById(R.id.focus_speak).setOnClickListener(click(new Runnable() {
+            @Override
+            public void run() {
+                setSpeech(true);
             }
         }));
         findViewById(R.id.reader_btn_focus).setOnClickListener(click(new Runnable() {
@@ -330,7 +372,7 @@ public class ReaderActivity extends BaseActivity {
                     narrSentStart = -1;
                     pageView.setNarration(-1, -1, -1, -1);
                     boolean was = speech.isSpeaking();
-                    speech.setText(content.chapters.get(chapter).text, currentOffset);
+                    speech.setText(viewText, currentOffset);
                     if (was) {
                         speech.play();
                     } else {
@@ -455,9 +497,29 @@ public class ReaderActivity extends BaseActivity {
 
     private void showChapter(int c, int offset) {
         chapter = c;
-        currentOffset = offset;
-        pageView.setChapterText(content.chapters.get(c).text, content.chapters.get(c).spans);
+        loadView(c);
+        int origLen = Math.max(1, content.chapters.get(c).text.length());
+        currentOffset = translatedView && offset != Integer.MAX_VALUE
+                ? (int) Math.min(viewText.length(), (long) offset * viewText.length() / origLen) : offset;
+        pageView.setChapterText(viewText, viewSpans);
         relayout();
+    }
+
+    private void loadView(int c) {
+        Chapter ch = content.chapters.get(c);
+        String t = viewLang.length() > 0 ? translations.load(book.id, c, viewLang) : null;
+        translatedView = t != null;
+        viewText = translatedView ? t : ch.text;
+        viewSpans = translatedView ? "" : ch.spans;
+    }
+
+    /** Desplazamiento equivalente en el texto original (las posiciones guardadas siempre son del original). */
+    private int toOrig(int off) {
+        if (!translatedView || content == null) {
+            return off;
+        }
+        int ol = content.chapters.get(chapter).text.length();
+        return (int) Math.min(ol, (long) off * ol / Math.max(1, viewText.length()));
     }
 
     /** Maqueta con el tamano actual y muestra la pagina que contiene el ancla. */
@@ -553,7 +615,7 @@ public class ReaderActivity extends BaseActivity {
 
     private void saveProgress() {
         if (content != null) {
-            reading.saveProgress(book.id, chapter, currentOffset, content.percent(chapter, currentOffset));
+            reading.saveProgress(book.id, chapter, toOrig(currentOffset), content.percent(chapter, toOrig(currentOffset)));
         }
     }
 
@@ -561,11 +623,11 @@ public class ReaderActivity extends BaseActivity {
         if (content == null || pageView.getPageCount() == 0) {
             return;
         }
-        int percent = content.percent(chapter, currentOffset);
+        int percent = content.percent(chapter, toOrig(currentOffset));
         info.setText(getString(R.string.reader_info, chapter + 1, content.chapters.size(),
                 pageView.getPage() + 1, pageView.getPageCount(), percent));
         if (!seeking && content.totalChars() > 0) {
-            seek.setProgress((int) ((long) content.globalPosition(chapter, currentOffset) * seek.getMax()
+            seek.setProgress((int) ((long) content.globalPosition(chapter, toOrig(currentOffset)) * seek.getMax()
                     / content.totalChars()));
         }
     }
@@ -582,6 +644,8 @@ public class ReaderActivity extends BaseActivity {
         int dim = ReaderPalette.blend(pal.text, pal.background, settings.getFocusDim() / 100f);
         pageView.setFocusStyle(focusOn, focusOn && settings.getFocusBold(),
                 focusOn ? settings.getFocusWordSpacing() : 0, dim, pal.highlight & 0x55FFFFFF | 0x55000000);
+        pageView.setNarrationStyle(ReaderPalette.blend(pal.text, pal.background, 0.72f),
+                ReaderPalette.blend(pal.text, pal.background, 0.55f), 0xFFFFB300);
         pageView.setBackgroundColor(pal.background);
         message.setTextColor(pal.secondary);
         findViewById(R.id.reader_root).setBackgroundColor(pal.background);
@@ -607,13 +671,13 @@ public class ReaderActivity extends BaseActivity {
 
     private void toggleBookmark() {
         int p = pageView.getPage();
-        Bookmark existing = reading.findBookmark(book.id, chapter, pageView.pageStartOffset(p),
-                pageView.pageEndOffset(p) + 1);
+        Bookmark existing = reading.findBookmark(book.id, chapter, toOrig(pageView.pageStartOffset(p)),
+                toOrig(pageView.pageEndOffset(p)) + 1);
         if (existing != null) {
             reading.deleteBookmark(existing.id);
             toast(R.string.reader_bookmark_removed);
         } else {
-            reading.addBookmark(book.id, chapter, pageView.pageStartOffset(p),
+            reading.addBookmark(book.id, chapter, toOrig(pageView.pageStartOffset(p)),
                     content.chapters.get(chapter).title + ": " + pageSnippet(60));
             toast(R.string.reader_bookmark_added);
         }
@@ -628,7 +692,7 @@ public class ReaderActivity extends BaseActivity {
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setMinLines(3);
         input.setGravity(android.view.Gravity.TOP);
-        final int start = pageView.pageStartOffset(pageView.getPage());
+        final int start = toOrig(pageView.pageStartOffset(pageView.getPage()));
         final String quote = pageSnippet(160);
         b.setTitle(R.string.reader_note_title).setView(input)
                 .setNegativeButton(R.string.cancel, null)
@@ -824,13 +888,11 @@ public class ReaderActivity extends BaseActivity {
         if (on == focusOn || content == null) {
             return;
         }
-        if (on) {
-            setSpeech(false);
-        } else {
+        if (!on || speechOn) {
             setAuto(false);
         }
         focusOn = on;
-        findViewById(R.id.focus_panel).setVisibility(on ? View.VISIBLE : View.GONE);
+        updatePanels();
         applyStyle();
         if (on) {
             pageView.setFocusOffset(-1);
@@ -1013,18 +1075,190 @@ public class ReaderActivity extends BaseActivity {
 
     // ---- Read Me (voz) ----
 
+    /** Idioma del texto original: se detecta en el propio texto y, si no es concluyente, se usa el del libro. */
     private String bookLanguage() {
-        String l = book.originalLanguage;
-        if (l == null || l.length() < 2) {
-            return "es";
+        if (sourceLang == null) {
+            String found = "";
+            for (int i = 0; i < Math.min(content.chapters.size(), 25) && found.length() == 0; i++) {
+                found = LanguageDetector.detect(content.chapters.get((chapter + i) % content.chapters.size()).text);
+            }
+            if (found.length() == 0) {
+                String l = book.originalLanguage;
+                found = l == null || l.length() < 2 ? "es" : l.substring(0, 2).toLowerCase(java.util.Locale.ENGLISH);
+            }
+            sourceLang = found;
         }
-        l = l.substring(0, 2).toLowerCase(java.util.Locale.ENGLISH);
-        return "en".equals(l) || "pt".equals(l) ? l : "es";
+        return sourceLang;
     }
 
     private String speechLanguage() {
         String l = settings.getSpeechLanguage();
         return l.length() == 0 ? bookLanguage() : l;
+    }
+
+    private static String base(String tag) {
+        return tag.length() >= 2 ? tag.substring(0, 2).toLowerCase(java.util.Locale.ENGLISH) : tag;
+    }
+
+    private void ensureView(String lang) {
+        viewLang = lang;
+        boolean has = lang.length() > 0 && translations.has(book.id, chapter, lang);
+        if (has != translatedView) {
+            showChapter(chapter, toOrig(currentOffset));
+        }
+    }
+
+    /**
+     * Deja listo el texto y el idioma de voz coherentes entre si: o traduccion al idioma elegido, o el
+     * original con su propio idioma. Si falta la traduccion, pregunta antes de usar internet.
+     */
+    private void resolveLanguage(final Runnable ok) {
+        String target = base(speechLanguage());
+        String source = bookLanguage();
+        if (source.equals(target)) {
+            ensureView("");
+            ttsLang = speechLanguage();
+            ok.run();
+            return;
+        }
+        if (translations.has(book.id, chapter, target)) {
+            ensureView(target);
+            ttsLang = speechLanguage();
+            ok.run();
+            return;
+        }
+        if (keepOriginal) {
+            ensureView("");
+            ttsLang = source;
+            ok.run();
+            return;
+        }
+        askTranslation(target, source, ok);
+    }
+
+    private void askTranslation(final String target, final String source, final Runnable ok) {
+        final int pending = content.chapters.size() - translations.count(book.id, target);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.tr_title)
+                .setMessage(getString(R.string.tr_missing, langName(source), langName(target)))
+                .setPositiveButton(R.string.tr_chapter, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        downloadTranslation(target, source, false, ok);
+                    }
+                })
+                .setNeutralButton(getString(R.string.tr_book, pending), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        downloadTranslation(target, source, true, ok);
+                    }
+                })
+                .setNegativeButton(R.string.tr_original, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        keepOriginal = true;
+                        resolveLanguage(ok);
+                    }
+                }).show();
+    }
+
+    private static String langName(String code) {
+        java.util.Locale l = new java.util.Locale(code);
+        return l.getDisplayLanguage(l);
+    }
+
+    private boolean online() {
+        android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        android.net.NetworkInfo ni = cm == null ? null : cm.getActiveNetworkInfo();
+        return ni != null && ni.isConnected();
+    }
+
+    private void downloadTranslation(final String target, final String source, final boolean all,
+                                     final Runnable ok) {
+        if (!online()) {
+            new AlertDialog.Builder(this).setMessage(R.string.tr_offline)
+                    .setPositiveButton(R.string.tr_original, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int w) {
+                            keepOriginal = true;
+                            resolveLanguage(ok);
+                        }
+                    }).setNegativeButton(R.string.close, null).show();
+            return;
+        }
+        final List<Integer> todo = new java.util.ArrayList<Integer>();
+        for (int i = 0; i < content.chapters.size(); i++) {
+            int c = (chapter + i) % content.chapters.size();
+            if (!all && c != chapter) {
+                continue;
+            }
+            if (!translations.has(book.id, c, target)) {
+                todo.add(c);
+            }
+        }
+        final OnlineTranslator tr = new OnlineTranslator();
+        activeTranslator = tr;
+        translateDialog = new android.app.ProgressDialog(this);
+        translateDialog.setMessage(getString(R.string.tr_working));
+        translateDialog.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
+        translateDialog.setMax(todo.size());
+        translateDialog.setCancelable(false);
+        translateDialog.setButton(android.app.ProgressDialog.BUTTON_NEGATIVE, getString(R.string.cancel),
+                new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        tr.cancel();
+                    }
+                });
+        translateDialog.show();
+        new android.os.AsyncTask<Void, Integer, String>() {
+            @Override
+            protected String doInBackground(Void... p) {
+                try {
+                    int n = 0;
+                    for (int c : todo) {
+                        String t = content.chapters.get(c).text;
+                        translations.save(book.id, c, target, t.trim().length() == 0 ? t
+                                : tr.translate(t, source, target));
+                        publishProgress(++n);
+                    }
+                    return null;
+                } catch (java.io.IOException e) {
+                    return "cancelled".equals(e.getMessage()) ? "" : String.valueOf(e.getMessage());
+                }
+            }
+
+            @Override
+            protected void onProgressUpdate(Integer... v) {
+                if (!destroyed && translateDialog != null) {
+                    translateDialog.setProgress(v[0]);
+                }
+            }
+
+            @Override
+            protected void onPostExecute(String error) {
+                if (destroyed) {
+                    return;
+                }
+                if (translateDialog != null) {
+                    translateDialog.dismiss();
+                    translateDialog = null;
+                }
+                if (error != null) {
+                    if (error.length() > 0) {
+                        android.widget.Toast.makeText(ReaderActivity.this, getString(R.string.tr_failed, error),
+                                android.widget.Toast.LENGTH_LONG).show();
+                    }
+                    return;
+                }
+                resolveLanguage(ok);
+            }
+        }.execute();
+    }
+
+    private void updatePanels() {
+        findViewById(R.id.focus_panel).setVisibility(focusOn && !speechOn ? View.VISIBLE : View.GONE);
+        findViewById(R.id.speech_panel).setVisibility(speechOn ? View.VISIBLE : View.GONE);
     }
 
     private int narrSentStart = -1;
@@ -1035,8 +1269,18 @@ public class ReaderActivity extends BaseActivity {
             return;
         }
         speechOn = on;
-        findViewById(R.id.speech_panel).setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on) {
+            setAuto(false);
+        }
+        updatePanels();
         if (!on) {
+            karaoke.removeCallbacks(karaokeTick);
+            if (translatedView) {
+                // al salir de Read Me se vuelve al texto original, en la misma posicion
+                int orig = toOrig(currentOffset);
+                viewLang = "";
+                showChapter(chapter, orig);
+            }
             if (speech != null) {
                 speech.stop();
             }
@@ -1047,7 +1291,6 @@ public class ReaderActivity extends BaseActivity {
             saveProgress();
             return;
         }
-        setFocus(false);
         if (speech == null) {
             speech = new SpeechController(this, speechListener);
             speech.init(settings.getSpeechEngine());
@@ -1080,6 +1323,9 @@ public class ReaderActivity extends BaseActivity {
             if (p != pageView.getPage()) {
                 pageView.setPage(p);
             }
+            karaoke.removeCallbacks(karaokeTick);
+            kWordStart = -1;
+            kLast = -1;
             narrSentStart = start;
             narrSentEnd = end;
             pageView.setHighlight(-1, -1);
@@ -1098,7 +1344,14 @@ public class ReaderActivity extends BaseActivity {
             if (p != pageView.getPage()) {
                 pageView.setPage(p);
             }
-            pageView.setNarration(narrSentStart, narrSentEnd, start, end);
+            kWordStart = start;
+            kWordEnd = end;
+            kStart = android.os.SystemClock.uptimeMillis();
+            // ~14 letras por segundo a velocidad normal; la velocidad elegida lo escala
+            kDuration = Math.max(150L, (long) (end - start) * 7100L / Math.max(40, settings.getSpeechRate()));
+            kLast = -1;
+            karaoke.removeCallbacks(karaokeTick);
+            karaokeTick.run();
             currentOffset = start;
         }
 
@@ -1108,8 +1361,8 @@ public class ReaderActivity extends BaseActivity {
                 return;
             }
             if (chapter + 1 < content.chapters.size()) {
+                autoPlayNext = true;
                 navigateTo(chapter + 1, 0);
-                speech.play();
             } else {
                 toast(R.string.reader_end);
             }
@@ -1118,26 +1371,64 @@ public class ReaderActivity extends BaseActivity {
         @Override
         public void onStateChanged(boolean speaking) {
             ((Button) findViewById(R.id.speech_play)).setText(speaking ? R.string.speech_pause : R.string.speech_play);
+            if (!speaking) {
+                karaoke.removeCallbacks(karaokeTick);
+            }
             pageView.setKeepScreenOn(speaking);
         }
     };
 
-    /** Comprueba idioma y empieza a narrar desde la posicion actual. */
+    /** Avanza la iluminacion letra a letra dentro de la palabra que se esta diciendo. */
+    private final Runnable karaokeTick = new Runnable() {
+        @Override
+        public void run() {
+            if (destroyed || !speechOn || kWordStart < 0 || narrSentStart < 0) {
+                return;
+            }
+            float f = Math.min(1f, (android.os.SystemClock.uptimeMillis() - kStart) / (float) kDuration);
+            int pos = kWordStart + (int) Math.ceil((kWordEnd - kWordStart) * f);
+            if (pos != kLast) {
+                kLast = pos;
+                pageView.setNarration(narrSentStart, narrSentEnd, kWordStart, pos);
+            }
+            if (f < 1f) {
+                karaoke.postDelayed(this, 40);
+            }
+        }
+    };
+
+    /** Empieza a narrar desde la posicion actual. */
     private void startNarration() {
-        String lang = speechLanguage();
-        speech.setLanguage(lang);
-        if (!speech.isLanguageAvailable(lang)) {
-            speechUnavailable(getString(R.string.speech_no_language, lang));
+        beginSpeech(true);
+    }
+
+    /** Prepara idioma, texto y voz y deja la narracion lista (y la reproduce si play). */
+    private void beginSpeech(final boolean play) {
+        if (content == null || speech == null || !speech.isReady()) {
             return;
         }
-        VoiceSettingsDialog.apply(speech, settings);
-        String text = content.chapters.get(chapter).text;
-        if (text.trim().length() == 0) {
-            toast(R.string.speech_empty);
-            return;
-        }
-        speech.setText(text, currentOffset);
-        speech.play();
+        resolveLanguage(new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed || !speechOn) {
+                    return;
+                }
+                speech.setLanguage(ttsLang);
+                if (!speech.isLanguageAvailable(ttsLang)) {
+                    speechUnavailable(getString(R.string.speech_no_language, ttsLang));
+                    return;
+                }
+                VoiceSettingsDialog.apply(speech, settings);
+                if (viewText.trim().length() == 0) {
+                    toast(R.string.speech_empty);
+                    return;
+                }
+                speech.setText(viewText, currentOffset);
+                if (play) {
+                    speech.play();
+                }
+            }
+        });
     }
 
     private void speechUnavailable(String msg) {
@@ -1159,11 +1450,9 @@ public class ReaderActivity extends BaseActivity {
         if (!speechOn || speech == null || !speech.isReady() || content == null) {
             return;
         }
-        boolean was = speech.isSpeaking();
-        speech.setText(content.chapters.get(chapter).text, currentOffset);
-        if (was) {
-            speech.play();
-        }
+        boolean was = speech.isSpeaking() || autoPlayNext;
+        autoPlayNext = false;
+        beginSpeech(was);
     }
 
     private void showSpeechSettings() {
@@ -1183,16 +1472,8 @@ public class ReaderActivity extends BaseActivity {
     }
 
     private void startNarrationIfWas(boolean was) {
-        speech.setLanguage(speechLanguage());
-        if (!speech.isLanguageAvailable(speechLanguage())) {
-            speechUnavailable(getString(R.string.speech_no_language, speechLanguage()));
-            return;
-        }
-        VoiceSettingsDialog.apply(speech, settings);
-        speech.setText(content.chapters.get(chapter).text, currentOffset);
-        if (was) {
-            speech.play();
-        }
+        keepOriginal = false;
+        beginSpeech(was);
     }
 
     // ---- ciclo de vida y teclas ----
@@ -1201,7 +1482,7 @@ public class ReaderActivity extends BaseActivity {
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (content != null && (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP)) {
             int dir = keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ? 1 : -1;
-            if (focusOn) {
+            if (focusOn && !speechOn) {
                 focusMove(dir);
             } else if (dir > 0) {
                 nextPage();
@@ -1244,6 +1525,13 @@ public class ReaderActivity extends BaseActivity {
     protected void onDestroy() {
         destroyed = true;
         autoHandler.removeCallbacksAndMessages(null);
+        karaoke.removeCallbacksAndMessages(null);
+        if (activeTranslator != null) {
+            activeTranslator.cancel();
+        }
+        if (translateDialog != null) {
+            translateDialog.dismiss();
+        }
         if (speech != null) {
             speech.shutdown();
             speech = null;

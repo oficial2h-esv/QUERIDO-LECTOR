@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 /** Base SQLite local. Cada cambio de esquema exige subir VERSION y migrar en onUpgrade. */
 public final class DbHelper extends SQLiteOpenHelper {
     public static final String DB_NAME = "smartreader.db";
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
 
     private static DbHelper instance;
 
@@ -63,6 +63,18 @@ public final class DbHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX idx_categories_owner ON categories(owner_id)");
         createReadingTables(db);
         createPageTextTable(db);
+        createTranslationTable(db);
+    }
+
+    /** v1.0.3: traducciones guardadas aparte del texto original, una por (libro, capitulo, idioma). */
+    private static void createTranslationTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS translations ("
+                + "book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,"
+                + "chapter INTEGER NOT NULL,"
+                + "lang TEXT NOT NULL,"
+                + "text TEXT NOT NULL,"
+                + "updated_at INTEGER NOT NULL,"
+                + "PRIMARY KEY (book_id, chapter, lang))");
     }
 
     /** Texto por pagina de PDF (extraido o por OCR). source: TEXT, OCR o NONE (pagina sin texto). layout=1: estructura literaria (v1.0.2). */
@@ -114,6 +126,9 @@ public final class DbHelper extends SQLiteOpenHelper {
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) {
             createReadingTables(db);
+        }
+        if (oldVersion < 5) {
+            createTranslationTable(db);
         }
         if (oldVersion < 3) {
             createPageTextTable(db);
